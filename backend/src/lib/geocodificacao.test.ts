@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cidadesDoNominatim } from "./geocodificacao";
+import { cidadesDoNominatim, enderecoDoNominatim } from "./geocodificacao";
 
 const municipio = (nome: string, uf: string, extra: Record<string, unknown> = {}) => ({
   name: nome,
@@ -44,5 +44,57 @@ describe("cidadesDoNominatim", () => {
       lista.map((c) => `${c.cidade}/${c.uf}`),
       ["Bom Jesus/SC", "Bom Jesus/RS"],
     );
+  });
+});
+
+const ENDERECO_EM_JOINVILLE = {
+  road: "Rua do Príncipe",
+  house_number: "123",
+  suburb: "Centro",
+  city: "Joinville",
+  "ISO3166-2-lvl4": "BR-SC",
+  country_code: "br",
+};
+
+const endereco = (extra: Record<string, unknown> = {}) => ({
+  lat: "-26.30451",
+  lon: "-48.84553",
+  address: ENDERECO_EM_JOINVILLE,
+  ...extra,
+});
+
+describe("enderecoDoNominatim", () => {
+  it("devolve a posição e a descrição curta", () => {
+    assert.deepEqual(enderecoDoNominatim([endereco()], "Joinville"), {
+      latitude: -26.30451,
+      longitude: -48.84553,
+      descricao: "Rua do Príncipe, 123, Centro, Joinville/SC",
+    });
+  });
+
+  it("aceita a cidade escrita de outro jeito", () => {
+    assert.notEqual(enderecoDoNominatim([endereco()], "joinville - sc"), null);
+  });
+
+  it("descarta a mesma rua em outra cidade e fora do Brasil", () => {
+    const resultados = [
+      endereco({ address: { ...ENDERECO_EM_JOINVILLE, city: "Blumenau" } }),
+      endereco({ address: { ...ENDERECO_EM_JOINVILLE, country_code: "ar" } }),
+    ];
+
+    assert.equal(enderecoDoNominatim(resultados, "Joinville"), null);
+  });
+
+  it("sem rua usa o nome do lugar e pula partes vazias", () => {
+    const lugar = endereco({
+      name: "Mercado Público",
+      address: { city: "Joinville", "ISO3166-2-lvl4": "BR-SC", country_code: "br" },
+    });
+
+    assert.equal(enderecoDoNominatim([lugar], "Joinville")?.descricao, "Mercado Público, Joinville/SC");
+  });
+
+  it("ignora resultado sem coordenada", () => {
+    assert.equal(enderecoDoNominatim([endereco({ lat: "x" })], "Joinville"), null);
   });
 });

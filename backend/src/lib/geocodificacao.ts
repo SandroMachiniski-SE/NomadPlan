@@ -76,7 +76,7 @@ export function cidadesDoNominatim(resultados: ResultadoNominatim[]): CidadeEnco
 
 export class ErroGeocodificacao extends Error {}
 
-const cache = new Map<string, { guardadoEm: number; cidades: CidadeEncontrada[] }>();
+const cache = new Map<string, { guardadoEm: number; valor: CidadeEncontrada[] }>();
 let fila: Promise<unknown> = Promise.resolve();
 let ultimaConsultaEm = 0;
 
@@ -99,25 +99,11 @@ function naFila<T>(tarefa: () => Promise<T>): Promise<T> {
   return resultado;
 }
 
-export async function buscarCidadesNoBrasil(texto: string): Promise<CidadeEncontrada[]> {
-  const chave = normalizarCidade(texto);
-  const guardado = cache.get(chave);
-
-  if (guardado && Date.now() - guardado.guardadoEm < VALIDADE_DO_CACHE_MS) {
-    return guardado.cidades;
-  }
-
-  const cidades = await naFila(async () => {
+/** Uma consulta ao Nominatim, na fila e com tempo limite. Falha de rede ou resposta de erro: ErroGeocodificacao. */
+function consultarNominatim(parametros: Record<string, string>): Promise<ResultadoNominatim[]> {
+  return naFila(async () => {
     const url = new URL(NOMINATIM_URL);
-    url.search = new URLSearchParams({
-      q: texto,
-      countrycodes: "br",
-      format: "jsonv2",
-      addressdetails: "1",
-      limit: "10",
-      "accept-language": "pt-BR",
-      featuretype: "settlement",
-    }).toString();
+    url.search = new URLSearchParams(parametros).toString();
 
     let resposta: Response;
 
@@ -134,14 +120,108 @@ export async function buscarCidadesNoBrasil(texto: string): Promise<CidadeEncont
       throw new ErroGeocodificacao(`O Nominatim respondeu ${resposta.status}.`);
     }
 
-    return cidadesDoNominatim((await resposta.json()) as ResultadoNominatim[]);
+    return (await resposta.json()) as ResultadoNominatim[];
   });
+}
 
-  if (cache.size >= MAXIMO_NO_CACHE) {
-    cache.delete(cache.keys().next().value as string);
+/** Guarda no cache, tirando a entrada mais antiga quando ele está cheio. */
+function guardar<T>(memoria: Map<string, { guardadoEm: number; valor: T }>, chave: string, valor: T): void {
+  if (memoria.size >= MAXIMO_NO_CACHE) {
+    memoria.delete(memoria.keys().next().value as string);
   }
 
-  cache.set(chave, { guardadoEm: Date.now(), cidades });
+  memoria.set(chave, { guardadoEm: Date.now(), valor });
+}
+
+export async function buscarCidadesNoBrasil(texto: string): Promise<CidadeEncontrada[]> {
+  const chave = normalizarCidade(texto);
+  const guardado = cache.get(chave);
+
+  if (guardado && Date.now() - guardado.guardadoEm < VALIDADE_DO_CACHE_MS) {
+    return guardado.valor;
+  }
+
+  const cidades = cidadesDoNominatim(
+    await consultarNominatim({
+      q: texto,
+      countrycodes: "br",
+      format: "jsonv2",
+      addressdetails: "1",
+      limit: "10",
+      "accept-language": "pt-BR",
+      featuretype: "settlement",
+    }),
+  );
+
+  guardar(cache, chave, cidades);
 
   return cidades;
+}
+
+export interface EnderecoEncontrado {
+  latitude: number;
+  longitude: number;
+  /** Texto curto para conferir: "Rua do Príncipe, 123, Centro, Joinville/SC". */
+  descricao: string;
+}
+
+/**
+ * O primeiro resultado do Brasil, com coordenadas, que fica na cidade pedida. A mesma rua em
+ * outra cidade não serve: pôr o ponto no lugar errado é pior do que pedir para marcar no mapa.
+ */
+export function enderecoDoNominatim(resultados: ResultadoNominatim[], cidade: string): EnderecoEncontrado | null {
+  const alvo = normalizarCidade(cidade);
+
+  for (const r of resultados) {
+    const endereco = r.address ?? {};
+    const cidadeDoResultado = endereco.city ?? endereco.town ?? endereco.village ?? endereco.municipality;
+    const latitude = Number(r.lat);
+    const longitude = Number(r.lon);
+
+    if (
+      endereco.country_code !== "br" ||
+      !cidadeDoResultado ||
+      normalizarCidade(cidadeDoResultado) !== alvo ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      continue;
+    }
+
+    const uf = /^BR-([A-Z]{2})$/.exec(endereco["ISO3166-2-lvl4"] ?? "")?.[1];
+    const rua = endereco.road ? [endereco.road, endereco.house_number].filter(Boolean).join(", ") : r.name?.trim();
+    const partes = [rua, endereco.suburb ?? endereco.neighbourhood, uf ? `${cidadeDoResultado}/${uf}` : cidadeDoResultado];
+
+    return { latitude, longitude, descricao: partes.filter(Boolean).join(", ") };
+  }
+
+  return null;
+}
+
+const cacheDeEnderecos = new Map<string, { guardadoEm: number; valor: EnderecoEncontrado | null }>();
+
+/** Procura o endereço na cidade informada. null: o Nominatim não achou o endereço nessa cidade. */
+export async function localizarEndereco(endereco: string, cidade: string): Promise<EnderecoEncontrado | null> {
+  const chave = `${endereco.trim().toLowerCase()}|${normalizarCidade(cidade)}`;
+  const guardado = cacheDeEnderecos.get(chave);
+
+  if (guardado && Date.now() - guardado.guardadoEm < VALIDADE_DO_CACHE_MS) {
+    return guardado.valor;
+  }
+
+  const achado = enderecoDoNominatim(
+    await consultarNominatim({
+      q: `${endereco.trim()}, ${cidade.trim()}`,
+      countrycodes: "br",
+      format: "jsonv2",
+      addressdetails: "1",
+      limit: "5",
+      "accept-language": "pt-BR",
+    }),
+    cidade,
+  );
+
+  guardar(cacheDeEnderecos, chave, achado);
+
+  return achado;
 }
