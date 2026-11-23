@@ -125,7 +125,7 @@ test.describe("cadastro de pontos e moderação", () => {
     const dialogo = page.waitForEvent("dialog");
     await page.getByRole("button", { name: "Enviar para publicação" }).click();
 
-    expect((await dialogo).message()).toContain("horarioFuncionamento");
+    expect((await dialogo).message()).toContain("horário de funcionamento");
   });
 
   test("salvar a edição duas vezes seguidas não gera conflito de versão", async ({ page }) => {

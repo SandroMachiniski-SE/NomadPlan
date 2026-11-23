@@ -153,6 +153,44 @@ test.describe("lugar novo marcado no mapa da busca", () => {
     await expect(page.getByRole("link", { name: "Cadastrar um lugar aqui" })).toBeVisible();
   });
 
+  test("no formulário, localiza pelo endereço e ajusta clicando no mapa", async ({ page }) => {
+    const nome = `Café do Príncipe ${Date.now()}`;
+
+    await cadastrar(page);
+    // No E2E o Nominatim aponta para uma porta morta: a resposta da busca de endereço é simulada.
+    await page.route(
+      (url) => url.pathname === "/cidades/endereco",
+      (rota) =>
+        rota.fulfill({
+          json: { latitude: -26.3045, longitude: -48.8487, descricao: "Rua do Príncipe, 123, Centro, Joinville/SC", precisao: "endereco" },
+          headers: { "Access-Control-Allow-Origin": "*" },
+        }),
+    );
+
+    await page.goto("/pontos/novo");
+    await page.getByLabel("Cidade *").fill("Joinville");
+    await page.getByLabel("Endereço").fill("Rua do Príncipe, 123");
+    await page.getByLabel("Endereço").press("Tab");
+
+    await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
+    await expect(page.getByText("Encontrado: Rua do Príncipe, 123, Centro, Joinville/SC")).toBeVisible();
+
+    // Clicar em outro lugar do mapa do formulário move o pino e troca as coordenadas.
+    const mapa = page.locator(".mapa-localizacao .leaflet-container");
+    await expect(mapa).toBeVisible();
+    const caixa = (await mapa.boundingBox())!;
+    await mapa.click({ position: { x: caixa.width * 0.15, y: caixa.height * 0.2 } });
+    await expect(page.getByLabel("Latitude")).not.toHaveValue("-26.3045");
+
+    await page.getByLabel("Nome *").fill(nome);
+    await page.getByLabel("Categoria *").fill("Gastronomia");
+    await page.getByLabel("Horário de funcionamento *").fill("Todos os dias, 24h");
+    await page.getByRole("button", { name: "Cadastrar ponto" }).click();
+    await expect(page).toHaveURL(/\/pontos\/\d+\/editar$/);
+    await page.getByRole("button", { name: "Enviar para publicação" }).click();
+    await expect(page.getByRole("button", { name: "Enviar para publicação" })).toHaveCount(0);
+  });
+
   test("duplo clique para aproximar não abre o balão de cadastro", async ({ page }) => {
     await cadastrar(page);
     await buscarJoinville(page);
