@@ -3,7 +3,7 @@ import { z } from "zod";
 import { autenticar } from "../middleware/auth";
 import { limiteBuscaCidade, limitePrepararCidade } from "../middleware/rateLimit";
 import { cidadesComPontos, normalizarCidade } from "../lib/cidades";
-import { buscarCidadesNoBrasil, UFS, type CidadeEncontrada } from "../lib/geocodificacao";
+import { buscarCidadesNoBrasil, ErroGeocodificacao, localizarEndereco, UFS, type CidadeEncontrada } from "../lib/geocodificacao";
 import { buscarMunicipiosPorNome, municipioMaisProximo, procurarMunicipio } from "../lib/municipios";
 import {
   consultarPreparo,
@@ -41,6 +41,11 @@ const DISTANCIA_MAXIMA_DA_SEDE_KM = 50;
 const consultaSchema = z.object({
   cidade: z.string().trim().min(2).max(80),
   uf: z.enum(UFS),
+});
+
+const enderecoSchema = z.object({
+  endereco: z.string().trim().max(200).default(""),
+  cidade: z.string().trim().min(2).max(120),
 });
 
 function resumoDoPreparo(preparo: PreparoDeCidade | undefined) {
@@ -135,6 +140,56 @@ cidadesRouter.post("/perto", limiteBuscaCidade, async (req: Request, res: Respon
     console.error("Erro ao procurar o município mais próximo.");
 
     return res.status(500).json({ erro: "Erro interno ao procurar a sua cidade." });
+  }
+});
+
+// Posição do endereço de um lugar que está sendo cadastrado: quem cadastra quase nunca sabe as
+// coordenadas. Sem achar o endereço (ou sem o Nominatim), devolve o centro da cidade, para a pessoa
+// marcar o lugar exato no mapa; "precisao" diz qual dos dois veio.
+cidadesRouter.get("/endereco", autenticar, limiteBuscaCidade, async (req: Request, res: Response) => {
+  try {
+    const consulta = enderecoSchema.safeParse(req.query);
+
+    if (!consulta.success) {
+      return res.status(400).json({ erro: "Informe a cidade (e o endereço) para localizar." });
+    }
+
+    const { endereco, cidade } = consulta.data;
+    let semServidorDeMapas = false;
+
+    if (endereco) {
+      try {
+        const achado = await localizarEndereco(endereco, cidade);
+
+        if (achado) {
+          return res.json({ ...achado, precisao: "endereco" });
+        }
+      } catch (erro) {
+        if (!(erro instanceof ErroGeocodificacao)) throw erro;
+
+        console.error("Erro ao localizar endereço:", erro.message);
+        semServidorDeMapas = true;
+      }
+    }
+
+    const [municipio] = await procurarMunicipio(cidade);
+
+    if (municipio) {
+      return res.json({
+        latitude: municipio.latitude,
+        longitude: municipio.longitude,
+        descricao: `${municipio.cidade}/${municipio.uf}`,
+        precisao: "cidade",
+      });
+    }
+
+    return semServidorDeMapas
+      ? res.status(503).json({ erro: "Não foi possível consultar o endereço agora." })
+      : res.status(404).json({ erro: "Não encontramos esse endereço nem a cidade." });
+  } catch (error) {
+    console.error("Erro ao localizar endereço:", error);
+
+    return res.status(500).json({ erro: "Erro interno ao localizar o endereço." });
   }
 });
 
