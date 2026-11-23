@@ -78,6 +78,27 @@ export async function cidadePerto(latitude: number, longitude: number) {
   return resposta.data;
 }
 
+/** Posição achada para o endereço de um lugar; "cidade" quando só deu para achar o centro da cidade. */
+export interface LocalizacaoDoEndereco {
+  latitude: number;
+  longitude: number;
+  descricao: string;
+  precisao: "endereco" | "cidade";
+}
+
+/** Procura o endereço (e, se não achar, a cidade). Devolve null quando nenhum dos dois existe. */
+export async function localizarEndereco(endereco: string, cidade: string): Promise<LocalizacaoDoEndereco | null> {
+  try {
+    const resposta = await api.get<LocalizacaoDoEndereco>("/cidades/endereco", { params: { endereco, cidade } });
+
+    return resposta.data;
+  } catch (erro) {
+    if ((erro as { response?: { status?: number } }).response?.status === 404) return null;
+
+    throw erro;
+  }
+}
+
 export async function buscarCidadesDoBrasil(texto: string) {
   const resposta = await api.get<{ dados: CidadeDaBusca[]; semServidorDeMapas: boolean }>("/cidades/buscar", {
     params: { q: texto },

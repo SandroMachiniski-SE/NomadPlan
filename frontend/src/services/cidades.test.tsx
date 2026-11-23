@@ -60,6 +60,31 @@ describe("serviço de cidades", () => {
     expect(andamento.pontos).toBe(40);
   });
 
+  it("localizarEndereco pede a rota com o endereço e a cidade", async () => {
+    const achado = { latitude: 1, longitude: 2, descricao: "x", precisao: "endereco" };
+    chamadas.get.mockResolvedValue({ data: achado });
+    const { localizarEndereco } = await carregarModulo();
+
+    const resposta = await localizarEndereco("Rua A, 1", "Joinville");
+
+    expect(chamadas.get).toHaveBeenCalledWith("/cidades/endereco", { params: { endereco: "Rua A, 1", cidade: "Joinville" } });
+    expect(resposta).toEqual(achado);
+  });
+
+  it("localizarEndereco devolve null quando nada é achado", async () => {
+    chamadas.get.mockRejectedValue({ response: { status: 404 } });
+    const { localizarEndereco } = await carregarModulo();
+
+    await expect(localizarEndereco("Rua A, 1", "Joinville")).resolves.toBeNull();
+  });
+
+  it("localizarEndereco repassa os outros erros", async () => {
+    chamadas.get.mockRejectedValue({ response: { status: 503 } });
+    const { localizarEndereco } = await carregarModulo();
+
+    await expect(localizarEndereco("Rua A, 1", "Joinville")).rejects.toEqual({ response: { status: 503 } });
+  });
+
   it("a lista de cidades com pontos é buscada uma vez e compartilhada", async () => {
     chamadas.get.mockResolvedValue({ data: { dados: [{ cidade: "Gramado", pontos: 10 }] } });
     const { useCidadesDisponiveis } = await carregarModulo();
