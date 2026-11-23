@@ -235,7 +235,7 @@ describe("pontos turísticos: cadastro, publicação e moderação", () => {
 
       assert.equal(r.status, 400);
       assert.deepEqual(r.corpo.camposFaltantes, ["coordenadas", "horarioFuncionamento"]);
-      assert.equal(r.corpo.erro, "Para publicar, preencha: coordenadas, horarioFuncionamento.");
+      assert.equal(r.corpo.erro, "Para publicar, preencha: localização no mapa, horário de funcionamento.");
     });
 
     it("envia para análise, avisa os moderadores e não deixa enviar duas vezes", async () => {
