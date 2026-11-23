@@ -1,12 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapaDeLocalizacaoProps } from "../components/MapaDeLocalizacao";
+import type { Ponto } from "../types/ponto";
 import PontoFormulario from "./PontoFormulario";
 
 const servicos = vi.hoisted(() => ({ localizarEndereco: vi.fn(), cidadePerto: vi.fn() }));
+const chamadas = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 
-vi.mock("../services/api", () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() }, urlDoArquivo: (c: string) => c }));
+vi.mock("../services/api", () => ({ default: chamadas, urlDoArquivo: (c: string) => c }));
 vi.mock("../services/cidades", () => servicos);
 
 // O Leaflet não roda no jsdom: o mapa de mentira mostra o pino e tem um botão que "clica" no mapa.
@@ -33,10 +35,39 @@ function abrir() {
     <MemoryRouter initialEntries={["/pontos/novo"]}>
       <Routes>
         <Route path="/pontos/novo" element={<PontoFormulario />} />
+        <Route path="/pontos/:id/editar" element={<PontoFormulario />} />
       </Routes>
     </MemoryRouter>,
   );
 }
+
+/** Uma busca de endereço que só responde quando o teste mandar. */
+function buscaAdiada() {
+  let responder: (resposta: unknown) => void = () => undefined;
+  servicos.localizarEndereco.mockReturnValue(new Promise((resolver) => (responder = resolver)));
+
+  return (resposta: unknown) => act(async () => responder(resposta));
+}
+
+const PONTO_SALVO_SEM_POSICAO: Ponto = {
+  id: 7,
+  nome: "Café do Príncipe",
+  descricao: null,
+  categoria: "Gastronomia",
+  cidade: "Joinville",
+  endereco: "Rua do Príncipe, 123",
+  latitude: null,
+  longitude: null,
+  faixaPreco: null,
+  acessibilidade: null,
+  siteOficial: null,
+  telefoneContato: null,
+  horarioFuncionamento: null,
+  imagemUrl: null,
+  status: "RASCUNHO",
+  seloVerificado: false,
+  versao: 1,
+};
 
 function preencher(rotulo: string, valor: string) {
   fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
@@ -54,6 +85,9 @@ describe("PontoFormulario: localização", () => {
   beforeEach(() => {
     servicos.localizarEndereco.mockReset();
     servicos.cidadePerto.mockReset();
+    chamadas.get.mockReset();
+    chamadas.post.mockReset();
+    chamadas.put.mockReset();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
 
@@ -133,6 +167,39 @@ describe("PontoFormulario: localização", () => {
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Localizar endereço no mapa" })).not.toHaveProperty("disabled", true));
     expect(valor("Latitude")).toBe("-26.3");
+  });
+
+  it("resposta do botão que chega depois de marcar no mapa é ignorada", async () => {
+    const responder = buscaAdiada();
+    abrir();
+    preencher("Cidade *", "Joinville");
+    preencher("Endereço", "Rua do Príncipe, 123");
+
+    fireEvent.click(screen.getByRole("button", { name: "Localizar endereço no mapa" }));
+    fireEvent.click(screen.getByRole("button", { name: "clicar no mapa" }));
+    await responder({ ...NO_ENDERECO, latitude: -26.9 });
+
+    expect(valor("Latitude")).toBe("-26.3");
+    expect(screen.queryByText(/^Encontrado:/)).toBeNull();
+  });
+
+  it("busca automática que termina depois de salvar não preenche o ponto salvo", async () => {
+    const responder = buscaAdiada();
+    chamadas.post.mockResolvedValue({ data: { id: 7 } });
+    chamadas.get.mockResolvedValue({ data: PONTO_SALVO_SEM_POSICAO });
+    abrir();
+    preencher("Nome *", "Café do Príncipe");
+    preencher("Categoria *", "Gastronomia");
+
+    // Sai do Endereço clicando direto em "Cadastrar ponto": a busca começa e o ponto é salvo sem posição.
+    sairDoEndereco();
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar ponto" }));
+    expect(await screen.findByRole("heading", { name: "Editar ponto turístico" })).toBeTruthy();
+    await waitFor(() => expect(chamadas.get).toHaveBeenCalledWith("/pontos/7"));
+    await responder(NO_ENDERECO);
+
+    expect(valor("Latitude")).toBe("");
+    expect(screen.queryByText(/^Encontrado:/)).toBeNull();
   });
 
   it("coordenada inválida deixa o mapa sem pino", () => {

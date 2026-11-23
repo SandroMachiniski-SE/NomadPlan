@@ -226,6 +226,13 @@ function PontoFormulario() {
     if (!posicaoDosCampos && campos.endereco.trim() && campos.cidade.trim()) void localizar(true);
   }
 
+  /** Depois de salvar, uma busca ainda em andamento não preenche mais nada: a posição que vale é a salva. */
+  function encerrarBuscaDeEndereco() {
+    pedidoDeLocalizacao.current += 1;
+    setLocalizando(false);
+    setAvisoLocalizacao(null);
+  }
+
   function aoMarcarNoMapa(latitude: number, longitude: number) {
     // Uma busca ainda em andamento não pode tirar o pino de onde a pessoa o colocou.
     pedidoDeLocalizacao.current += 1;
@@ -303,6 +310,7 @@ function PontoFormulario() {
         // A resposta traz a nova versão do ponto: sem guardá-la, um segundo "salvar"
         // enviaria a versão antiga e seria recusado como conflito.
         const atualizado = await api.put<Ponto>(`/pontos/${id}`, montarPayload(confirmarDuplicidade));
+        encerrarBuscaDeEndereco();
         setPonto(atualizado.data);
         setCampos(camposDoPonto(atualizado.data));
         setAlteracoesSalvas(true);
@@ -310,6 +318,7 @@ function PontoFormulario() {
       }
 
       const resposta = await api.post<Ponto>("/pontos", montarPayload(confirmarDuplicidade));
+      encerrarBuscaDeEndereco();
       setDuplicados(null);
       navigate(`/pontos/${resposta.data.id}/editar`, { replace: true });
     } catch (err) {
