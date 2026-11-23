@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { urlDoArquivo } from "../services/api";
 import type { Ponto, VersaoPonto } from "../types/ponto";
 import { extrairMensagemErro } from "../utils/erro";
 import { CATEGORIAS_PONTOS } from "../constants/categorias";
 import Icone from "../components/Icone";
-import { cidadePerto } from "../services/cidades";
+import MapaDeLocalizacaoCarregavel from "../components/MapaDeLocalizacaoCarregavel";
+import type { MapaDeLocalizacaoProps, Posicao } from "../components/MapaDeLocalizacao";
+import { cidadePerto, localizarEndereco } from "../services/cidades";
 
 interface CamposPonto {
   nome: string;
@@ -63,22 +65,29 @@ interface PossivelDuplicado {
   endereco: string | null;
 }
 
-/** Posição vinda do mapa da busca ("?latitude=&longitude="); inválida ou ausente vira null. */
-function posicaoDaUrl(parametros: URLSearchParams): { latitude: number; longitude: number } | null {
-  const textoLatitude = parametros.get("latitude")?.trim();
-  const textoLongitude = parametros.get("longitude")?.trim();
+/** Latitude e longitude escritas como texto (na URL ou nos campos); inválidas ou ausentes viram null. */
+function lerPosicao(textoLatitude: string | undefined, textoLongitude: string | undefined): Posicao | null {
+  const latitudeLimpa = textoLatitude?.trim();
+  const longitudeLimpa = textoLongitude?.trim();
 
   // Vazio viraria 0 (Number("") === 0), um ponto no meio do oceano.
-  if (!textoLatitude || !textoLongitude) return null;
+  if (!latitudeLimpa || !longitudeLimpa) return null;
 
-  const latitude = Number(textoLatitude);
-  const longitude = Number(textoLongitude);
+  const latitude = Number(latitudeLimpa);
+  const longitude = Number(longitudeLimpa);
 
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
 
   return { latitude, longitude };
 }
+
+/** Posição vinda do mapa da busca ("?latitude=&longitude="). */
+function posicaoDaUrl(parametros: URLSearchParams): Posicao | null {
+  return lerPosicao(parametros.get("latitude") ?? undefined, parametros.get("longitude") ?? undefined);
+}
+
+type AvisoDaLocalizacao = { tipo: "sucesso" | "info" | "erro"; texto: string };
 
 function PontoFormulario() {
   const { id } = useParams<{ id: string }>();
@@ -107,6 +116,13 @@ function PontoFormulario() {
   const [versoes, setVersoes] = useState<VersaoPonto[]>([]);
   const [restaurandoId, setRestaurandoId] = useState<number | null>(null);
   const [mostrarHistorico, setMostrarHistorico] = useState(false);
+
+  const [localizando, setLocalizando] = useState(false);
+  const [avisoLocalizacao, setAvisoLocalizacao] = useState<AvisoDaLocalizacao | null>(null);
+  const [foco, setFoco] = useState<MapaDeLocalizacaoProps["foco"]>(null);
+  // Cada busca de endereço (ou marcação no mapa) ganha um número: uma resposta antiga não vale mais.
+  const pedidoDeLocalizacao = useRef(0);
+  const posicaoDosCampos = lerPosicao(campos.latitude, campos.longitude);
 
   // Lugar marcado no mapa: a cidade vem do município mais próximo (se a pessoa ainda não escreveu).
   useEffect(() => {
@@ -148,6 +164,74 @@ function PontoFormulario() {
 
   function aoMudarCampo<K extends keyof CamposPonto>(campo: K, valor: string) {
     setCampos((atual) => ({ ...atual, [campo]: valor }));
+  }
+
+  /**
+   * Procura o endereço e a cidade digitados. Achou o endereço: preenche as coordenadas. Achou só a
+   * cidade: leva o mapa até ela, para a pessoa clicar no lugar exato. "automatico" (ao sair do campo
+   * Endereço) nunca troca uma posição que a pessoa já marcou ou digitou.
+   */
+  async function localizar(automatico: boolean) {
+    const endereco = campos.endereco.trim();
+    const cidade = campos.cidade.trim();
+
+    if (!cidade) {
+      if (!automatico) setAvisoLocalizacao({ tipo: "erro", texto: "Preencha a cidade para localizar no mapa." });
+      return;
+    }
+
+    const pedido = ++pedidoDeLocalizacao.current;
+
+    setLocalizando(true);
+
+    try {
+      const achado = await localizarEndereco(endereco, cidade);
+
+      if (pedido !== pedidoDeLocalizacao.current) return;
+
+      if (!achado) {
+        setAvisoLocalizacao({ tipo: "erro", texto: "Não encontramos esse endereço. Navegue no mapa e clique no lugar exato." });
+      } else if (achado.precisao === "endereco") {
+        setCampos((atual) =>
+          automatico && lerPosicao(atual.latitude, atual.longitude)
+            ? atual
+            : { ...atual, latitude: String(achado.latitude), longitude: String(achado.longitude) },
+        );
+        setAvisoLocalizacao({
+          tipo: "sucesso",
+          texto: `Encontrado: ${achado.descricao}. Confira no mapa e arraste o pino se precisar.`,
+        });
+      } else {
+        setFoco((atual) => ({ latitude: achado.latitude, longitude: achado.longitude, zoom: 13, pedido: (atual?.pedido ?? 0) + 1 }));
+        setAvisoLocalizacao({
+          tipo: "info",
+          texto: `Não achamos o endereço exato; o mapa foi para ${achado.descricao}. Clique no lugar exato.`,
+        });
+      }
+    } catch (err) {
+      console.error(err);
+
+      if (pedido === pedidoDeLocalizacao.current) {
+        setAvisoLocalizacao({
+          tipo: "erro",
+          texto: "Não foi possível consultar o endereço agora. Clique no mapa no lugar exato ou digite as coordenadas.",
+        });
+      }
+    } finally {
+      if (pedido === pedidoDeLocalizacao.current) setLocalizando(false);
+    }
+  }
+
+  function aoSairDoEndereco() {
+    if (!posicaoDosCampos && campos.endereco.trim() && campos.cidade.trim()) void localizar(true);
+  }
+
+  function aoMarcarNoMapa(latitude: number, longitude: number) {
+    // Uma busca ainda em andamento não pode tirar o pino de onde a pessoa o colocou.
+    pedidoDeLocalizacao.current += 1;
+    setLocalizando(false);
+    setAvisoLocalizacao(null);
+    setCampos((atual) => ({ ...atual, latitude: String(latitude), longitude: String(longitude) }));
   }
 
   function montarPayload(confirmarDuplicidade: boolean) {
@@ -419,6 +503,7 @@ function PontoFormulario() {
               type="text"
               value={campos.endereco}
               onChange={(e) => aoMudarCampo("endereco", e.target.value)}
+              onBlur={aoSairDoEndereco}
               maxLength={200}
             />
           </label>
@@ -437,6 +522,33 @@ function PontoFormulario() {
         <h2 className="form-titulo">Localização no mapa</h2>
 
         {posicaoDoMapa && !emEdicao && <p className="field__hint">Posição marcada no mapa; confira antes de salvar.</p>}
+
+        <p className="field__hint">
+          Clique no mapa ou arraste o pino até o lugar exato. Se preferir, digite as coordenadas.
+        </p>
+
+        <div className="cluster">
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={() => void localizar(false)}
+            disabled={localizando}
+          >
+            <Icone nome="localizar" />
+            {localizando ? "Localizando..." : "Localizar endereço no mapa"}
+          </button>
+        </div>
+
+        {avisoLocalizacao && (
+          <div
+            className={`alert ${avisoLocalizacao.tipo === "sucesso" ? "alert--success" : avisoLocalizacao.tipo === "info" ? "alert--info" : "alert--warning"}`}
+            role="status"
+          >
+            <p>{avisoLocalizacao.texto}</p>
+          </div>
+        )}
+
+        <MapaDeLocalizacaoCarregavel posicao={posicaoDosCampos} foco={foco} aoMarcar={aoMarcarNoMapa} />
 
         <div className="form-grid">
           <label className="field">
