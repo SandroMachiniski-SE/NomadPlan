@@ -166,15 +166,21 @@ export interface EnderecoEncontrado {
 }
 
 /**
- * O primeiro resultado do Brasil, com coordenadas, que fica na cidade pedida. A mesma rua em
- * outra cidade não serve: pôr o ponto no lugar errado é pior do que pedir para marcar no mapa.
+ * O primeiro resultado do Brasil, com coordenadas, que fica na cidade pedida (e na UF, quando a
+ * pessoa a informou). A mesma rua em outra cidade, ou numa cidade de mesmo nome em outro estado,
+ * não serve: pôr o ponto no lugar errado é pior do que pedir para marcar no mapa.
  */
-export function enderecoDoNominatim(resultados: ResultadoNominatim[], cidade: string): EnderecoEncontrado | null {
+export function enderecoDoNominatim(
+  resultados: ResultadoNominatim[],
+  cidade: string,
+  ufPedida: string | null = null,
+): EnderecoEncontrado | null {
   const alvo = normalizarCidade(cidade);
 
   for (const r of resultados) {
     const endereco = r.address ?? {};
     const cidadeDoResultado = endereco.city ?? endereco.town ?? endereco.village ?? endereco.municipality;
+    const uf = /^BR-([A-Z]{2})$/.exec(endereco["ISO3166-2-lvl4"] ?? "")?.[1];
     const latitude = Number(r.lat);
     const longitude = Number(r.lon);
 
@@ -182,13 +188,13 @@ export function enderecoDoNominatim(resultados: ResultadoNominatim[], cidade: st
       endereco.country_code !== "br" ||
       !cidadeDoResultado ||
       normalizarCidade(cidadeDoResultado) !== alvo ||
+      (ufPedida !== null && uf !== ufPedida) ||
       !Number.isFinite(latitude) ||
       !Number.isFinite(longitude)
     ) {
       continue;
     }
 
-    const uf = /^BR-([A-Z]{2})$/.exec(endereco["ISO3166-2-lvl4"] ?? "")?.[1];
     const rua = endereco.road ? [endereco.road, endereco.house_number].filter(Boolean).join(", ") : r.name?.trim();
     const partes = [rua, endereco.suburb ?? endereco.neighbourhood, uf ? `${cidadeDoResultado}/${uf}` : cidadeDoResultado];
 
@@ -200,9 +206,16 @@ export function enderecoDoNominatim(resultados: ResultadoNominatim[], cidade: st
 
 const cacheDeEnderecos = new Map<string, { guardadoEm: number; valor: EnderecoEncontrado | null }>();
 
-/** Procura o endereço na cidade informada. null: o Nominatim não achou o endereço nessa cidade. */
-export async function localizarEndereco(endereco: string, cidade: string): Promise<EnderecoEncontrado | null> {
-  const chave = `${endereco.trim().toLowerCase()}|${normalizarCidade(cidade)}`;
+/**
+ * Procura o endereço na cidade informada (e na UF, se veio). null: o Nominatim não achou o endereço
+ * nessa cidade.
+ */
+export async function localizarEndereco(
+  endereco: string,
+  cidade: string,
+  uf: string | null = null,
+): Promise<EnderecoEncontrado | null> {
+  const chave = `${endereco.trim().toLowerCase()}|${normalizarCidade(cidade)}|${uf ?? ""}`;
   const guardado = cacheDeEnderecos.get(chave);
 
   if (guardado && Date.now() - guardado.guardadoEm < VALIDADE_DO_CACHE_MS) {
@@ -219,6 +232,7 @@ export async function localizarEndereco(endereco: string, cidade: string): Promi
       "accept-language": "pt-BR",
     }),
     cidade,
+    uf,
   );
 
   guardar(cacheDeEnderecos, chave, achado);

@@ -94,6 +94,11 @@ describe("enderecoDoNominatim", () => {
     assert.equal(enderecoDoNominatim([lugar], "Joinville")?.descricao, "Mercado Público, Joinville/SC");
   });
 
+  it("com a UF informada, descarta a cidade de mesmo nome em outro estado", () => {
+    assert.equal(enderecoDoNominatim([endereco()], "Joinville", "PR"), null);
+    assert.notEqual(enderecoDoNominatim([endereco()], "Joinville", "SC"), null);
+  });
+
   it("ignora resultado sem coordenada", () => {
     assert.equal(enderecoDoNominatim([endereco({ lat: "x" })], "Joinville"), null);
   });

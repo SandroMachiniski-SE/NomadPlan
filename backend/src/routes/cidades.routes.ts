@@ -4,7 +4,7 @@ import { autenticar } from "../middleware/auth";
 import { limiteBuscaCidade, limitePrepararCidade } from "../middleware/rateLimit";
 import { cidadesComPontos, normalizarCidade } from "../lib/cidades";
 import { buscarCidadesNoBrasil, ErroGeocodificacao, localizarEndereco, UFS, type CidadeEncontrada } from "../lib/geocodificacao";
-import { buscarMunicipiosPorNome, municipioMaisProximo, procurarMunicipio } from "../lib/municipios";
+import { buscarMunicipiosPorNome, municipioMaisProximo, procurarMunicipio, separarUf } from "../lib/municipios";
 import {
   consultarPreparo,
   PONTOS_PARA_CIDADE_PRONTA,
@@ -159,7 +159,8 @@ cidadesRouter.get("/endereco", autenticar, limiteBuscaCidade, async (req: Reques
 
     if (endereco) {
       try {
-        const achado = await localizarEndereco(endereco, cidade);
+        // "Santa Maria - RN": a UF digitada também filtra o resultado (há cidades de mesmo nome).
+        const achado = await localizarEndereco(endereco, cidade, separarUf(cidade).uf);
 
         if (achado) {
           return res.json({ ...achado, precisao: "endereco" });

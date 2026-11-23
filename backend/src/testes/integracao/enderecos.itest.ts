@@ -117,6 +117,25 @@ describe("localizar o endereço de um ponto", () => {
     assert.equal(r.corpo.erro, "Não encontramos esse endereço nem a cidade.");
   });
 
+  it("respeita a UF digitada na cidade, também no cache", async () => {
+    await criarMunicipio({ codigoIbge: 4316907, cidade: "Santa Maria", uf: "RS", latitude: -29.6868, longitude: -53.8149 });
+    await criarMunicipio({ codigoIbge: 2411056, cidade: "Santa Maria", uf: "RN", latitude: -5.8384, longitude: -35.6955 });
+    const ruaEmSantaMariaRs = {
+      ...ruaEmJoinville,
+      lat: "-29.69",
+      lon: "-53.81",
+      address: { ...ruaEmJoinville.address, road: "Rua do Acampamento", city: "Santa Maria", "ISO3166-2-lvl4": "BR-RS" },
+    };
+    // O Nominatim falso só conhece a rua de Santa Maria/RS, qualquer que seja o texto pedido.
+    mapas = instalarMapasFalsos({ nominatim: () => ({ corpo: [ruaEmSantaMariaRs] }) });
+
+    const noRs = await api("GET", caminho("Rua do Acampamento, 123", "Santa Maria - RS"), { token });
+    const noRn = await api("GET", caminho("Rua do Acampamento, 123", "Santa Maria - RN"), { token });
+
+    assert.equal(noRs.corpo.descricao, "Rua do Acampamento, 123, Centro, Santa Maria/RS");
+    assert.deepEqual(noRn.corpo, { latitude: -5.8384, longitude: -35.6955, descricao: "Santa Maria/RN", precisao: "cidade" });
+  });
+
   it("Nominatim fora do ar e cidade desconhecida", async () => {
     mapas = instalarMapasFalsos({ nominatim: () => ({ status: 500, corpo: {} }) });
 
