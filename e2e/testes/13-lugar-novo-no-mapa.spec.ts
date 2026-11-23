@@ -191,6 +191,32 @@ test.describe("lugar novo marcado no mapa da busca", () => {
     await expect(page.getByRole("button", { name: "Enviar para publicação" })).toHaveCount(0);
   });
 
+  test("no formulário, duplo clique para aproximar não tira o pino do lugar", async ({ page }) => {
+    await cadastrar(page);
+    await page.route(
+      (url) => url.pathname === "/cidades/endereco",
+      (rota) =>
+        rota.fulfill({
+          json: { latitude: -26.3045, longitude: -48.8487, descricao: "Rua do Príncipe, 123, Centro, Joinville/SC", precisao: "endereco" },
+          headers: { "Access-Control-Allow-Origin": "*" },
+        }),
+    );
+
+    await page.goto("/pontos/novo");
+    await page.getByLabel("Cidade *").fill("Joinville");
+    await page.getByLabel("Endereço").fill("Rua do Príncipe, 123");
+    await page.getByLabel("Endereço").press("Tab");
+    await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
+
+    const mapa = page.locator(".mapa-localizacao .leaflet-container");
+    const caixa = (await mapa.boundingBox())!;
+    await mapa.dblclick({ position: { x: caixa.width * 0.15, y: caixa.height * 0.2 } });
+    await page.waitForTimeout(600);
+
+    await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
+    await expect(page.getByLabel("Longitude")).toHaveValue("-48.8487");
+  });
+
   test("duplo clique para aproximar não abre o balão de cadastro", async ({ page }) => {
     await cadastrar(page);
     await buscarJoinville(page);

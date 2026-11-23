@@ -23,6 +23,10 @@ const CENTRO_DO_BRASIL: [number, number] = [-14.235, -51.925];
 const ZOOM_DO_BRASIL = 4;
 const ZOOM_DO_LUGAR = 17;
 
+// Espera para marcar o clique: o duplo clique (aproximar o mapa) chega antes disso e cancela,
+// como no mapa da busca. Sem isso, aproximar tiraria o pino do lugar.
+const ESPERA_DO_CLIQUE_MS = 250;
+
 const arredondar = (valor: number) => Math.round(valor * 1e6) / 1e6;
 
 function mesmaPosicao(a: Posicao | null, b: Posicao | null): boolean {
@@ -34,6 +38,7 @@ function PinoArrastavel({ posicao, foco, aoMarcar }: Omit<MapaDeLocalizacaoProps
   const mapa = useMap();
   // A última posição que o próprio mapa marcou (ou a do início): essas não movem o mapa.
   const marcadaAqui = useRef<Posicao | null>(posicao);
+  const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   function marcar(latitude: number, longitude: number) {
     const nova = { latitude: arredondar(latitude), longitude: arredondar(longitude) };
@@ -46,9 +51,15 @@ function PinoArrastavel({ posicao, foco, aoMarcar }: Omit<MapaDeLocalizacaoProps
     click: (evento) => {
       const lugar = evento.latlng.wrap();
 
-      marcar(lugar.lat, lugar.lng);
+      clearTimeout(relogio.current);
+      relogio.current = setTimeout(() => marcar(lugar.lat, lugar.lng), ESPERA_DO_CLIQUE_MS);
+    },
+    dblclick: () => {
+      clearTimeout(relogio.current);
     },
   });
+
+  useEffect(() => () => clearTimeout(relogio.current), []);
 
   // Posição digitada ou achada pelo endereço: leva o mapa até ela.
   useEffect(() => {
