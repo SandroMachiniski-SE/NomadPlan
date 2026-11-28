@@ -17,6 +17,37 @@ async function clicarLugarVazio(page: Page) {
   await mapa.click({ position: { x: caixa.width * 0.15, y: caixa.height * 0.8 } });
 }
 
+/**
+ * Conta nova no cadastro de ponto, com o endereço já achado: Latitude -26.3045. No E2E o Nominatim aponta
+ * para uma porta morta, então a resposta da busca de endereço é simulada.
+ */
+async function abrirCadastroComEnderecoAchado(page: Page) {
+  await cadastrar(page);
+  await page.route(
+    (url) => url.pathname === "/cidades/endereco",
+    (rota) =>
+      rota.fulfill({
+        json: { latitude: -26.3045, longitude: -48.8487, descricao: "Rua do Príncipe, 123, Centro, Joinville/SC", precisao: "endereco" },
+        headers: { "Access-Control-Allow-Origin": "*" },
+      }),
+  );
+
+  await page.goto("/pontos/novo");
+  await page.getByLabel("Cidade *").fill("Joinville");
+  await page.getByLabel("Endereço").fill("Rua do Príncipe, 123");
+  await page.getByLabel("Endereço").press("Tab");
+  await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
+}
+
+/** O mapa do formulário e um lugar perto do canto de cima, longe do pino (que fica no centro). */
+async function cantoDoMapaDoFormulario(page: Page) {
+  const mapa = page.locator(".mapa-localizacao .leaflet-container");
+  await expect(mapa).toBeVisible();
+  const caixa = (await mapa.boundingBox())!;
+
+  return { mapa, perto: { x: caixa.width * 0.15, y: caixa.height * 0.2 } };
+}
+
 test.describe("lugar novo marcado no mapa da busca", () => {
   test("visitante marca um lugar no mapa, envia para revisão e a moderadora publica", async ({ page }) => {
     const nome = `Mirante Novo ${Date.now()}`;
@@ -156,30 +187,12 @@ test.describe("lugar novo marcado no mapa da busca", () => {
   test("no formulário, localiza pelo endereço e ajusta clicando no mapa", async ({ page }) => {
     const nome = `Café do Príncipe ${Date.now()}`;
 
-    await cadastrar(page);
-    // No E2E o Nominatim aponta para uma porta morta: a resposta da busca de endereço é simulada.
-    await page.route(
-      (url) => url.pathname === "/cidades/endereco",
-      (rota) =>
-        rota.fulfill({
-          json: { latitude: -26.3045, longitude: -48.8487, descricao: "Rua do Príncipe, 123, Centro, Joinville/SC", precisao: "endereco" },
-          headers: { "Access-Control-Allow-Origin": "*" },
-        }),
-    );
-
-    await page.goto("/pontos/novo");
-    await page.getByLabel("Cidade *").fill("Joinville");
-    await page.getByLabel("Endereço").fill("Rua do Príncipe, 123");
-    await page.getByLabel("Endereço").press("Tab");
-
-    await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
+    await abrirCadastroComEnderecoAchado(page);
     await expect(page.getByText("Encontrado: Rua do Príncipe, 123, Centro, Joinville/SC")).toBeVisible();
 
     // Clicar em outro lugar do mapa do formulário move o pino e troca as coordenadas.
-    const mapa = page.locator(".mapa-localizacao .leaflet-container");
-    await expect(mapa).toBeVisible();
-    const caixa = (await mapa.boundingBox())!;
-    await mapa.click({ position: { x: caixa.width * 0.15, y: caixa.height * 0.2 } });
+    const { mapa, perto } = await cantoDoMapaDoFormulario(page);
+    await mapa.click({ position: perto });
     await expect(page.getByLabel("Latitude")).not.toHaveValue("-26.3045");
 
     await page.getByLabel("Nome *").fill(nome);
@@ -192,25 +205,10 @@ test.describe("lugar novo marcado no mapa da busca", () => {
   });
 
   test("no formulário, duplo clique para aproximar não tira o pino do lugar", async ({ page }) => {
-    await cadastrar(page);
-    await page.route(
-      (url) => url.pathname === "/cidades/endereco",
-      (rota) =>
-        rota.fulfill({
-          json: { latitude: -26.3045, longitude: -48.8487, descricao: "Rua do Príncipe, 123, Centro, Joinville/SC", precisao: "endereco" },
-          headers: { "Access-Control-Allow-Origin": "*" },
-        }),
-    );
+    await abrirCadastroComEnderecoAchado(page);
 
-    await page.goto("/pontos/novo");
-    await page.getByLabel("Cidade *").fill("Joinville");
-    await page.getByLabel("Endereço").fill("Rua do Príncipe, 123");
-    await page.getByLabel("Endereço").press("Tab");
-    await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
-
-    const mapa = page.locator(".mapa-localizacao .leaflet-container");
-    const caixa = (await mapa.boundingBox())!;
-    await mapa.dblclick({ position: { x: caixa.width * 0.15, y: caixa.height * 0.2 } });
+    const { mapa, perto } = await cantoDoMapaDoFormulario(page);
+    await mapa.dblclick({ position: perto });
     await page.waitForTimeout(600);
 
     await expect(page.getByLabel("Latitude")).toHaveValue("-26.3045");
