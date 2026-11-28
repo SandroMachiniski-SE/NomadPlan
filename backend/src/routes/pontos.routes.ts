@@ -198,6 +198,15 @@ function filtrarDuplicados(
   });
 }
 
+// Como cada campo que falta aparece na mensagem: com os nomes da tela, não os da API.
+const ROTULOS_DOS_CAMPOS: Record<string, string> = {
+  nome: "nome",
+  categoria: "categoria",
+  cidade: "cidade",
+  coordenadas: "localização no mapa",
+  horarioFuncionamento: "horário de funcionamento",
+};
+
 function camposObrigatoriosFaltantes(ponto: {
   nome: string;
   categoria: string;
@@ -1114,7 +1123,7 @@ pontosRouter.post("/:id/publicar", autenticar, limiteCadastroPontos, async (req:
 
     if (faltantes.length > 0) {
       return res.status(400).json({
-        erro: `Para publicar, preencha: ${faltantes.join(", ")}.`,
+        erro: `Para publicar, preencha: ${faltantes.map((campo) => ROTULOS_DOS_CAMPOS[campo] ?? campo).join(", ")}.`,
         camposFaltantes: faltantes,
       });
     }
