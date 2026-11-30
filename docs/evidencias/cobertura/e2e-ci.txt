@@ -1,0 +1,3 @@
+Ponta a ponta (Playwright, navegador real) — job "Ponta a ponta" do CI, main 6ca2b92, 28/11/2026
+
+122 passed (6.1m)
