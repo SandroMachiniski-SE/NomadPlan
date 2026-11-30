@@ -1,0 +1,9 @@
+Frontend — testes (Vitest) com cobertura (job "Frontend" do CI, main 6ca2b92, 28/11/2026)
+Comando: npm run test:cobertura (meta: 25% das linhas; abaixo disso o CI falha)
+
+Test Files  30 passed (30)
+Tests  258 passed (258)
+Statements   : 34.58% ( 1034/2990 )
+Branches     : 29.34% ( 736/2508 )
+Functions    : 31.37% ( 272/867 )
+Lines        : 34.98% ( 945/2701 )
