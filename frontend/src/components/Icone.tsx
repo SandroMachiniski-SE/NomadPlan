@@ -59,6 +59,13 @@ const ICONES = {
     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   ),
   localizar: <polygon points="3 11 22 2 13 21 11 13 3 11" />,
+  alvo: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
   bussola: (
     <>
       <circle cx="12" cy="12" r="10" />

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { Link } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
 import { extrairMensagemErro } from "../utils/erro";
+import Icone from "./Icone";
 import { iconeMarcador } from "./iconesDoMapa";
 
 const iconeMarcadorDestacado = L.divIcon({
@@ -262,6 +263,89 @@ function ControleDeBusca({
   );
 }
 
+const ZOOM_MINHA_LOCALIZACAO = 15;
+
+/**
+ * Botão redondo no canto do mapa (como no Google Maps): pede a posição do aparelho, leva o mapa até lá
+ * e marca o ponto com uma bolinha azul. Depois de chegar, "Buscar nesta área" fica liberado.
+ */
+function BotaoMinhaLocalizacao() {
+  const mapa = useMap();
+  const conteiner = useRef<HTMLDivElement>(null);
+  const [procurando, setProcurando] = useState(false);
+  const [posicao, setPosicao] = useState<[number, number] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  // O botão fica sobre o mapa: arrastar, rolar ou dar duplo clique nele não pode mexer no mapa.
+  useEffect(() => {
+    if (conteiner.current) {
+      L.DomEvent.disableClickPropagation(conteiner.current);
+      L.DomEvent.disableScrollPropagation(conteiner.current);
+    }
+  }, []);
+
+  function irParaMinhaLocalizacao() {
+    if (!("geolocation" in navigator)) {
+      setErro("Seu navegador não suporta geolocalização.");
+      return;
+    }
+
+    setErro(null);
+    setProcurando(true);
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const lugar: [number, number] = [coords.latitude, coords.longitude];
+
+        setProcurando(false);
+        setPosicao(lugar);
+        mapa.flyTo(lugar, Math.max(mapa.getZoom(), ZOOM_MINHA_LOCALIZACAO));
+      },
+      (falha) => {
+        setProcurando(false);
+        setErro(
+          falha.code === falha.PERMISSION_DENIED
+            ? "Permita o acesso à localização no navegador para usar este botão."
+            : "Não foi possível obter sua localização. Tente de novo.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }
+
+  return (
+    <>
+      {posicao && (
+        <CircleMarker
+          center={posicao}
+          radius={8}
+          interactive={false}
+          pathOptions={{ color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }}
+        />
+      )}
+
+      <div className="mapa-minha-localizacao" ref={conteiner}>
+        {erro && (
+          <p className="mapa-minha-localizacao__erro" role="alert">
+            {erro}
+          </p>
+        )}
+        <button
+          type="button"
+          className="mapa-minha-localizacao__botao"
+          aria-label="Ir para a minha localização"
+          title="Minha localização"
+          data-procurando={procurando}
+          disabled={procurando}
+          onClick={irParaMinhaLocalizacao}
+        >
+          <Icone nome="alvo" />
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** Conteúdo do balão do marcador: dados do ponto e, para quem está logado, adicionar a um roteiro. */
 function BalaoDoPonto({ ponto, explorando }: { ponto: PontoNoMapa; explorando: boolean }) {
   const { autenticado } = useAuth();
@@ -343,7 +427,7 @@ function BalaoDoPonto({ ponto, explorando }: { ponto: PontoNoMapa; explorando: b
 }
 
 // Cliques em pinos, balões, controles e no botão "Buscar nesta área" não contam como lugar vazio.
-const FORA_DO_LUGAR_VAZIO = ".leaflet-marker-icon, .leaflet-popup, .leaflet-control, .mapa-busca-area";
+const FORA_DO_LUGAR_VAZIO = ".leaflet-marker-icon, .leaflet-popup, .leaflet-control, .mapa-busca-area, .mapa-minha-localizacao";
 
 // Espera para abrir o balão: um duplo clique (aproximar o mapa) chega antes disso e cancela.
 const ESPERA_DO_CLIQUE_MS = 250;
@@ -452,6 +536,8 @@ function MapaPontos({
             carregando={carregando}
             jaMostraPontos={comCoordenadas.length > 0}
           />}
+
+        {explorando && <BotaoMinhaLocalizacao />}
 
         <PinosAgrupados
           pontos={comCoordenadas}
