@@ -4,7 +4,17 @@ import api from "../services/api";
 import { comNovasTentativas, ehFalhaTemporaria } from "../utils/falhaTemporaria";
 import type { RoteiroPublico as RoteiroPublicoTipo } from "../types/roteiro";
 import MapaRoteiroCarregavel from "../components/MapaRoteiroCarregavel";
-import { agruparPorDia, cidadesDoDia, contarDias, corDoDia, descreverTrecho, nomeDoItem, ROTULO_PERIODO, rotuloDoDia } from "../utils/roteiro";
+import {
+  agruparPorDia,
+  cidadesDoDia,
+  contarDias,
+  corDoDia,
+  descreverTrecho,
+  nomeDoItem,
+  paradaNoMapa,
+  ROTULO_PERIODO,
+  rotuloDoDia,
+} from "../utils/roteiro";
 import Icone from "../components/Icone";
 import TrechoNaEstrada from "../components/viagem/TrechoNaEstrada";
 import { estradasNoMapa, ultimoDiaDeEstrada } from "../utils/viagem";
@@ -120,24 +130,7 @@ function RoteiroPublico() {
               <MapaRoteiroCarregavel
                 comLinks={false}
                 estradas={estradasNoMapa(roteiro.trechosDeEstrada)}
-                paradas={dias.flatMap((grupo) =>
-                  grupo.itens.flatMap((item, indice) =>
-                    item.ponto
-                      ? [
-                          {
-                            idPonto: item.ponto.id,
-                            nome: item.ponto.nome,
-                            categoria: item.ponto.categoria,
-                            dia: grupo.dia,
-                            numero: item.pernoite ? 999 : indice + 1,
-                            pernoite: item.pernoite,
-                            latitude: item.ponto.latitude,
-                            longitude: item.ponto.longitude,
-                          },
-                        ]
-                      : [],
-                  ),
-                )}
+                paradas={dias.flatMap((grupo) => grupo.itens.flatMap((item, indice) => paradaNoMapa(item, grupo.dia, indice)))}
               />
             </div>
           )}

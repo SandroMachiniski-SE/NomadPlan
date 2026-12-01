@@ -46,6 +46,11 @@ export interface ItemRoteiro {
   deslocamento: Trecho | null;
   /** Custo previsto da parada, em centavos (só para o dono do roteiro). */
   custoCentavos?: number | null;
+  /** O custo vale para cada pessoa (o orçamento multiplica pelo número de pessoas); senão, é o do local inteiro. */
+  custoPorPessoa?: boolean;
+  /** Onde fica uma parada livre (a hospedagem digitada), marcado no mapa; nulos nas de ponto cadastrado. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ItemChecklist {
@@ -101,6 +106,8 @@ export interface Roteiro {
   viagensEntreDias?: ViagemEntreDias[];
   notas?: string | null;
   orcamentoCentavos?: number | null;
+  /** Quantas pessoas viajam (padrão 1); multiplica o custo das paradas marcadas "por pessoa". */
+  numeroPessoas?: number;
   checklist?: ItemChecklist[];
   orcamento?: ResumoOrcamentoRoteiro;
   /** Papel de quem está vendo: dono, editor ou leitor. */

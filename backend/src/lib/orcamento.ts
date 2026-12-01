@@ -15,9 +15,11 @@ export interface ResumoOrcamento {
 }
 
 export function resumirOrcamento(
-  itens: { dia: number; custoCentavos: number | null }[],
+  itens: { dia: number; custoCentavos: number | null; custoPorPessoa?: boolean }[],
   orcamentoCentavos: number | null,
   trechos: { dia: number; custoCombustivelCentavos: number | null }[] = [],
+  /** Quantas pessoas viajam: multiplica o custo das paradas marcadas como "por pessoa". */
+  pessoas = 1,
 ): ResumoOrcamento {
   const porDia: Record<number, number> = {};
   let totalCentavos = 0;
@@ -38,8 +40,10 @@ export function resumirOrcamento(
       continue;
     }
 
-    porDia[item.dia] = (porDia[item.dia] ?? 0) + item.custoCentavos;
-    totalCentavos += item.custoCentavos;
+    const custo = item.custoPorPessoa ? item.custoCentavos * pessoas : item.custoCentavos;
+
+    porDia[item.dia] = (porDia[item.dia] ?? 0) + custo;
+    totalCentavos += custo;
   }
 
   return {

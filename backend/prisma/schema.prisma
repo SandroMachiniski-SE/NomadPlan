@@ -311,6 +311,8 @@ model Roteiro {
   // Anotações livres e teto de gastos da viagem (em centavos). Ficam só para o dono.
   notas              String?
   orcamentoCentavos  Int?      @map("orcamento_centavos")
+  // Quantas pessoas viajam: o custo "por pessoa" das paradas é multiplicado por este número no orçamento.
+  numeroPessoas      Int       @default(1) @map("numero_pessoas")
 
   // Viagem de carro (nulos nos roteiros sem ela): de onde sai, alvo por dia, volta e dados do carro.
   viagemOrigem       Int?      @map("viagem_origem")
@@ -387,6 +389,11 @@ model ItemRoteiro {
   observacao  String?
   // Quanto se pretende gastar nesta parada, em centavos (entrada, refeição...).
   custoCentavos Int?     @map("custo_centavos")
+  // O custo vale para cada pessoa (e não para o grupo todo): o orçamento multiplica pelo número de pessoas.
+  custoPorPessoa Boolean @default(false) @map("custo_por_pessoa")
+  // Onde fica uma parada livre (ex.: a hospedagem digitada), marcado no mapa; nulos nas que são um ponto cadastrado.
+  latitude    Float?
+  longitude   Float?
   dataCriacao DateTime @default(now()) @map("data_criacao")
 
   roteiro Roteiro        @relation(fields: [idRoteiro], references: [id], onDelete: Cascade)

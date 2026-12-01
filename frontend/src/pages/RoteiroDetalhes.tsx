@@ -14,6 +14,8 @@ import ChecklistDoRoteiro from "../components/roteiro/ChecklistDoRoteiro";
 import NotasDoRoteiro from "../components/roteiro/NotasDoRoteiro";
 import Colaboradores from "../components/roteiro/Colaboradores";
 import SugestoesDeCidade from "../components/SugestoesDeCidade";
+import LocalDaParada from "../components/roteiro/LocalDaParada";
+import type { Posicao } from "../components/MapaDeLocalizacao";
 import { useCidadesDisponiveis } from "../services/cidades";
 import { formatarDistancia, formatarMoeda } from "../utils/formatar";
 import {
@@ -24,6 +26,7 @@ import {
   descreverTrecho,
   MAX_DIAS,
   nomeDoItem,
+  paradaNoMapa,
   ROTULO_PERIODO,
   rotuloDoDia,
   totalDoDia,
@@ -75,6 +78,8 @@ function RoteiroDetalhes() {
   const cidadesDisponiveis = useCidadesDisponiveis();
   const [idPontoSelecionado, setIdPontoSelecionado] = useState("");
   const [observacao, setObservacao] = useState("");
+  // Onde fica a hospedagem digitada, marcado no mapa (opcional).
+  const [posicaoNova, setPosicaoNova] = useState<Posicao | null>(null);
   const [enviandoPonto, setEnviandoPonto] = useState(false);
   const [erroPonto, setErroPonto] = useState<string | null>(null);
 
@@ -257,6 +262,10 @@ function RoteiroDetalhes() {
         idPontoSelecionado && tipoNovaParada !== "atividade" ? { idPonto: Number(idPontoSelecionado) } : { titulo };
 
       if (tipoNovaParada === "pernoite") payload.pernoite = true;
+      if (tipoNovaParada === "pernoite" && !idPontoSelecionado && posicaoNova) {
+        payload.latitude = posicaoNova.latitude;
+        payload.longitude = posicaoNova.longitude;
+      }
       if (periodoNovo && tipoNovaParada !== "pernoite") payload.periodo = periodoNovo;
       if (diaDoNovoPonto) payload.dia = Number(diaDoNovoPonto);
       if (observacao.trim() !== "") payload.observacao = observacao.trim();
@@ -267,6 +276,7 @@ function RoteiroDetalhes() {
       setTituloAtividade("");
       setPeriodoNovo("");
       setObservacao("");
+      setPosicaoNova(null);
 
       await buscarRoteiro();
     } catch (err) {
@@ -692,7 +702,7 @@ function RoteiroDetalhes() {
             </header>
           )}
 
-          {itens.some((item) => item.ponto && item.ponto.latitude !== null) && (
+          {itens.some((item) => (item.ponto ? item.ponto.latitude !== null : item.latitude != null)) && (
             <section aria-labelledby="titulo-mapa">
               <div className="cluster spread">
                 <h2 id="titulo-mapa" className="section__title">
@@ -722,25 +732,8 @@ function RoteiroDetalhes() {
                 <MapaRoteiroCarregavel
                   dia={diaNoMapa}
                   estradas={estradasNoMapa(roteiro?.trechosDeEstrada)}
-                  paradas={dias.flatMap((grupo) =>
-                    // O número no mapa é o mesmo da lista; atividades sem lugar não aparecem.
-                    grupo.itens.flatMap((item, indice) =>
-                      item.ponto
-                        ? [
-                            {
-                              idPonto: item.ponto.id,
-                              nome: item.ponto.nome,
-                              categoria: item.ponto.categoria,
-                              dia: grupo.dia,
-                              numero: item.pernoite ? 999 : indice + 1,
-                              pernoite: item.pernoite,
-                              latitude: item.ponto.latitude,
-                              longitude: item.ponto.longitude,
-                            },
-                          ]
-                        : [],
-                    ),
-                  )}
+                  // O número no mapa é o mesmo da lista; atividades sem lugar não aparecem.
+                  paradas={dias.flatMap((grupo) => grupo.itens.flatMap((item, indice) => paradaNoMapa(item, grupo.dia, indice)))}
                 />
               </div>
               <p className="muted small" style={{ marginTop: "0.5rem" }}>
@@ -991,6 +984,7 @@ function RoteiroDetalhes() {
                                 item={item}
                                 aoSalvar={buscarRoteiro}
                                 somenteLeitura={!podeEditar}
+                                numeroPessoas={roteiro!.numeroPessoas}
                               />
                             </div>
                           </li>
@@ -1028,6 +1022,7 @@ function RoteiroDetalhes() {
                           item={pernoite}
                           aoSalvar={buscarRoteiro}
                           somenteLeitura={!podeEditar}
+                          numeroPessoas={roteiro!.numeroPessoas}
                         />
                       </div>
                     )}
@@ -1072,6 +1067,7 @@ function RoteiroDetalhes() {
                     onClick={() => {
                       setTipoNovaParada(tipo);
                       setIdPontoSelecionado("");
+                      setPosicaoNova(null);
                       setErroPonto(null);
                     }}
                   >
@@ -1134,6 +1130,10 @@ function RoteiroDetalhes() {
                       }
                     />
                   </label>
+                )}
+
+                {tipoNovaParada === "pernoite" && !idPontoSelecionado && (
+                  <LocalDaParada nome={tituloAtividade} cidade={cidadeDaBusca} posicao={posicaoNova} aoMudar={setPosicaoNova} />
                 )}
 
                 {tipoNovaParada !== "pernoite" && (
@@ -1213,9 +1213,10 @@ function RoteiroDetalhes() {
 
               <div className="planejamento">
                 <PainelOrcamento
-                  key={`orc-${roteiro.orcamento.orcamentoCentavos ?? "sem"}`}
+                  key={`orc-${roteiro.orcamento.orcamentoCentavos ?? "sem"}-${roteiro.numeroPessoas ?? 1}`}
                   idRoteiro={roteiro.id}
                   resumo={roteiro.orcamento}
+                  numeroPessoas={roteiro.numeroPessoas ?? 1}
                   dataInicio={roteiro.dataInicio}
                   aoSalvar={buscarRoteiro}
                   somenteLeitura={!podeEditar}

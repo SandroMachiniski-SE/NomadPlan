@@ -13,16 +13,19 @@ interface DetalhesDaParadaProps {
   aoSalvar: () => void | Promise<void>;
   /** Leitores veem observação e custo, mas não editam. */
   somenteLeitura?: boolean;
+  /** Quantas pessoas viajam: o custo "por pessoa" é multiplicado por este número no orçamento. */
+  numeroPessoas?: number;
 }
 
 // Observação, custo previsto e período de uma parada (e o título, se for atividade livre):
 // mostra o que há e abre um formulário curto.
-function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false }: DetalhesDaParadaProps) {
+function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false, numeroPessoas = 1 }: DetalhesDaParadaProps) {
   const [editando, setEditando] = useState(false);
   const [observacao, setObservacao] = useState(item.observacao ?? "");
   const [custo, setCusto] = useState(
     item.custoCentavos != null ? (item.custoCentavos / 100).toFixed(2).replace(".", ",") : "",
   );
+  const [porPessoa, setPorPessoa] = useState(item.custoPorPessoa ?? false);
   const [periodo, setPeriodo] = useState<PeriodoDoDia | "">(item.periodo ?? "");
   const [titulo, setTitulo] = useState(item.titulo ?? "");
   const [salvando, setSalvando] = useState(false);
@@ -32,6 +35,7 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false }:
   function abrir() {
     setObservacao(item.observacao ?? "");
     setPeriodo(item.periodo ?? "");
+    setPorPessoa(item.custoPorPessoa ?? false);
     setTitulo(item.titulo ?? "");
     setCusto(item.custoCentavos != null ? (item.custoCentavos / 100).toFixed(2).replace(".", ",") : "");
     setErro(null);
@@ -60,6 +64,7 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false }:
       await api.patch(`/roteiros/${idRoteiro}/itens/${item.id}`, {
         observacao: observacao.trim() || null,
         custoCentavos,
+        custoPorPessoa: porPessoa,
         ...(item.pernoite ? {} : { periodo: periodo || null }),
         ...(ehAtividade ? { titulo: titulo.trim() } : {}),
       });
@@ -130,6 +135,37 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false }:
             />
             <span className="field__hint">Só números, com vírgula para os centavos.</span>
           </label>
+
+          <div className="stack stack--sm">
+            <fieldset className="custo-tipo">
+              <legend>Esse valor é</legend>
+              <label>
+                <input
+                  type="radio"
+                  name={`custo-tipo-${item.id}`}
+                  checked={!porPessoa}
+                  onChange={() => setPorPessoa(false)}
+                />
+                Custo total do local
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={`custo-tipo-${item.id}`}
+                  checked={porPessoa}
+                  onChange={() => setPorPessoa(true)}
+                />
+                Custo por pessoa
+              </label>
+            </fieldset>
+            {porPessoa && (
+              <span className="field__hint">
+                {numeroPessoas > 1
+                  ? `Multiplicado por ${numeroPessoas} pessoas no orçamento.`
+                  : "Informe o nº de pessoas no Orçamento para multiplicar."}
+              </span>
+            )}
+          </div>
         </div>
 
         {erro && (
@@ -156,8 +192,16 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false }:
 
       <div className="cluster">
         {item.custoCentavos != null && (
-          <span className="badge badge--accent" title="Custo previsto desta parada">
+          <span
+            className="badge badge--accent"
+            title={item.custoPorPessoa ? "Custo previsto por pessoa" : "Custo previsto do local inteiro"}
+          >
             {formatarMoeda(item.custoCentavos)}
+            {item.custoPorPessoa
+              ? numeroPessoas > 1
+                ? ` por pessoa (${formatarMoeda(item.custoCentavos * numeroPessoas)} no total)`
+                : " por pessoa"
+              : ""}
           </span>
         )}
 

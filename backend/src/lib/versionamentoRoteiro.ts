@@ -22,6 +22,9 @@ export interface DadosVersaoRoteiro {
     dia?: number;
     observacao: string | null;
     custoCentavos?: number | null;
+    custoPorPessoa?: boolean;
+    latitude?: number | null;
+    longitude?: number | null;
     titulo?: string | null;
     periodo?: "MANHA" | "TARDE" | "NOITE" | "DIA_INTEIRO" | null;
     pernoite?: boolean;
@@ -70,6 +73,9 @@ export async function registrarVersaoRoteiro(
           dia: true,
           observacao: true,
           custoCentavos: true,
+          custoPorPessoa: true,
+          latitude: true,
+          longitude: true,
           titulo: true,
           periodo: true,
           pernoite: true,

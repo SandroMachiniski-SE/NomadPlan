@@ -6,7 +6,8 @@ import "leaflet/dist/leaflet.css";
 import { corDoDia } from "../utils/roteiro";
 
 export interface ParadaNoMapa {
-  idPonto: number;
+  /** Nulo nas paradas livres (uma hospedagem digitada e marcada no mapa): não há página para ligar. */
+  idPonto: number | null;
   nome: string;
   categoria: string;
   dia: number;
@@ -130,7 +131,7 @@ function MapaRoteiro({ paradas, altura = 420, dia = null, comLinks = true, estra
 
         {visiveis.map((p) => (
           <Marker
-            key={`${p.dia}-${p.idPonto}`}
+            key={`${p.dia}-${p.idPonto ?? `livre-${p.numero}-${p.nome}`}`}
             position={[p.latitude, p.longitude]}
             icon={iconeNumerado(p.pernoite ? "🛏" : p.numero, corDoDia(p.dia))}
           >
@@ -141,7 +142,7 @@ function MapaRoteiro({ paradas, altura = 420, dia = null, comLinks = true, estra
               </strong>
               <br />
               Dia {p.dia} · {p.categoria}
-              {comLinks && (
+              {comLinks && p.idPonto !== null && (
                 <>
                   <br />
                   <Link to={`/pontos/${p.idPonto}`}>Ver detalhes</Link>

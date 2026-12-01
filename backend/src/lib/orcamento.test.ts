@@ -53,4 +53,21 @@ describe("resumirOrcamento", () => {
   it("sem viagem de carro o combustível é zero", () => {
     assert.equal(resumirOrcamento([], null).combustivelCentavos, 0);
   });
+
+  it("o custo por pessoa é multiplicado pelo número de pessoas; o do local inteiro entra como está", () => {
+    const itens = [
+      { dia: 1, custoCentavos: 5000, custoPorPessoa: true }, // 4 × 50,00
+      { dia: 1, custoCentavos: 12_000, custoPorPessoa: false }, // aluguel do barco: o grupo todo
+      { dia: 2, custoCentavos: 3000 }, // sem a marca (dados antigos): vale como o total
+    ];
+    const r = resumirOrcamento(itens, 50_000, [], 4);
+
+    assert.deepEqual(r.porDia, { 1: 32_000, 2: 3000 });
+    assert.equal(r.totalCentavos, 35_000);
+    assert.equal(r.restanteCentavos, 15_000);
+  });
+
+  it("sem informar as pessoas, por pessoa vale uma pessoa", () => {
+    assert.equal(resumirOrcamento([{ dia: 1, custoCentavos: 5000, custoPorPessoa: true }], null).totalCentavos, 5000);
+  });
 });
