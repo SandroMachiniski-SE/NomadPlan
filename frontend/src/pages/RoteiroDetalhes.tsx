@@ -14,7 +14,6 @@ import ChecklistDoRoteiro from "../components/roteiro/ChecklistDoRoteiro";
 import NotasDoRoteiro from "../components/roteiro/NotasDoRoteiro";
 import Colaboradores from "../components/roteiro/Colaboradores";
 import SugestoesDeCidade from "../components/SugestoesDeCidade";
-import { useCidadesDisponiveis } from "../services/cidades";
 import { formatarDistancia, formatarMoeda } from "../utils/formatar";
 import {
   agruparPorDia,
@@ -31,9 +30,8 @@ import {
 
 type TipoDaNovaParada = "ponto" | "atividade" | "pernoite";
 
-function semAcento(texto: string): string {
-  return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-}
+// Até onde, em volta da cidade escolhida, a lista de pontos para adicionar vai buscar.
+const RAIO_DOS_ARREDORES_KM = 30;
 
 const ROTULO_MOTIVO_VERSAO: Record<string, string> = {
   edicao: "Dados do roteiro editados",
@@ -70,9 +68,12 @@ function RoteiroDetalhes() {
   // Cidade de onde vêm as sugestões de pontos (um roteiro pode passar por várias).
   const [cidadeDaBusca, setCidadeDaBusca] = useState("");
   const cidadeDaBuscaDefinida = useRef(false);
+  // A cidade já foi preenchida com a da última parada: a primeira lista pode ser pedida.
+  const [buscaPronta, setBuscaPronta] = useState(false);
+  // A cidade digitada que a lista de pontos está usando (só muda depois de a pessoa parar de digitar).
+  const [cidadeConsultada, setCidadeConsultada] = useState("");
   const [tituloAtividade, setTituloAtividade] = useState("");
   const [periodoNovo, setPeriodoNovo] = useState<PeriodoDoDia | "">("");
-  const cidadesDisponiveis = useCidadesDisponiveis();
   const [idPontoSelecionado, setIdPontoSelecionado] = useState("");
   const [observacao, setObservacao] = useState("");
   const [enviandoPonto, setEnviandoPonto] = useState(false);
@@ -137,35 +138,51 @@ function RoteiroDetalhes() {
 
     cidadeDaBuscaDefinida.current = true;
     const ultimaComCidade = [...roteiro.itens].reverse().find((item) => item.ponto);
-    setCidadeDaBusca(ultimaComCidade?.ponto?.cidade ?? roteiro.cidade ?? "");
+    const inicial = ultimaComCidade?.ponto?.cidade ?? roteiro.cidade ?? "";
+
+    setCidadeDaBusca(inicial);
+    setCidadeConsultada(inicial.trim());
+    setBuscaPronta(true);
   }, [roteiro]);
 
-  // Só busca quando o texto corresponde a uma cidade com pontos (sem acento e maiúsculas).
-  const cidadeEscolhida =
-    cidadesDisponiveis.find((c) => semAcento(c.cidade) === semAcento(cidadeDaBusca))?.cidade ?? null;
+  // A lista só é pedida depois que a pessoa para de digitar (cada letra não vira uma consulta).
+  useEffect(() => {
+    const espera = window.setTimeout(() => setCidadeConsultada(cidadeDaBusca.trim()), 400);
+
+    return () => window.clearTimeout(espera);
+  }, [cidadeDaBusca]);
+
   const categoriaDaBusca = tipoNovaParada === "pernoite" ? "Hospedagem" : null;
 
-  // Sugere os pontos da cidade escolhida (ou, sem cidade, os mais relevantes); para a pernoite, as hospedagens.
+  // Sugere os pontos da cidade e dos arredores (mesmo que ela ainda não tenha pontos cadastrados);
+  // sem cidade, os mais relevantes. Para a pernoite, as hospedagens da região.
   useEffect(() => {
-    if (!roteiroCarregado) return;
+    if (!roteiroCarregado || !buscaPronta) return;
+
+    let ativo = true;
 
     async function buscarPontos() {
       try {
         const resposta = await api.get<RespostaPontos>("/pontos", {
           params: {
             limite: 100,
-            ...(cidadeEscolhida ? { cidade: cidadeEscolhida } : {}),
+            ...(cidadeConsultada ? { cidade: cidadeConsultada, arredoresKm: RAIO_DOS_ARREDORES_KM } : {}),
             ...(categoriaDaBusca ? { categoria: categoriaDaBusca } : {}),
           },
         });
-        setPontosDisponiveis(resposta.data.dados);
+
+        if (ativo) setPontosDisponiveis(resposta.data.dados);
       } catch (err) {
         console.error(err);
       }
     }
 
     void buscarPontos();
-  }, [roteiroCarregado, cidadeEscolhida, categoriaDaBusca]);
+
+    return () => {
+      ativo = false;
+    };
+  }, [roteiroCarregado, buscaPronta, cidadeConsultada, categoriaDaBusca]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch inicial ao montar o componente, padrao recomendado pelo React
@@ -1095,8 +1112,16 @@ function RoteiroDetalhes() {
                       placeholder="Todas as cidades"
                     />
                     <SugestoesDeCidade id="cidades-da-parada" />
-                    {cidadeDaBusca.trim() !== "" && !cidadeEscolhida && cidadesDisponiveis.length > 0 && (
-                      <span className="field__hint">Ainda não há pontos nessa cidade. Escolha uma da lista.</span>
+                    {cidadeConsultada !== "" && cidadeConsultada === cidadeDaBusca.trim() && pontosDisponiveis.length === 0 && (
+                      <span className="field__hint">
+                        Nenhum {tipoNovaParada === "pernoite" ? "lugar para dormir" : "ponto"} em {cidadeConsultada} nem
+                        num raio de {RAIO_DOS_ARREDORES_KM} km. Escolha outra cidade.
+                      </span>
+                    )}
+                    {cidadeConsultada !== "" && pontosDisponiveis.length > 0 && (
+                      <span className="field__hint">
+                        Pontos de {cidadeConsultada} e dos arredores (até {RAIO_DOS_ARREDORES_KM} km).
+                      </span>
                     )}
                   </label>
                 )}
