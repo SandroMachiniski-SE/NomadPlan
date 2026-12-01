@@ -252,6 +252,26 @@ describe("busca de pontos turísticos", () => {
       );
     });
 
+    // Duas cidades com o mesmo nome: vale a que fica onde estão os pontos cadastrados.
+    for (const [perto, nome] of [
+      ["A", "no Rio Grande do Sul"],
+      ["B", "em Santa Catarina"],
+    ] as const) {
+      it(`cidade homônima: o centro é o da que tem os pontos (${nome})`, async () => {
+        const rs = { codigoIbge: 4316808, cidade: "Santa Cruz", uf: "RS", latitude: -29.7175, longitude: -52.4258 };
+        const sc = { codigoIbge: 4215901, cidade: "Santa Cruz", uf: "SC", latitude: -27.6, longitude: -50.6 };
+        const [aqui, longe] = perto === "A" ? [rs, sc] : [sc, rs];
+
+        await criarMunicipio(rs);
+        await criarMunicipio(sc);
+        await criarPonto({ nome: "Praça", cidade: "Santa Cruz", latitude: aqui.latitude, longitude: aqui.longitude });
+        await criarPonto({ nome: "Vizinho", cidade: "Vizinha", latitude: aqui.latitude + 0.1, longitude: aqui.longitude });
+        await criarPonto({ nome: "Do outro estado", cidade: "Lá longe", latitude: longe.latitude, longitude: longe.longitude });
+
+        assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Santa%20Cruz&arredoresKm=30")), ["Praça", "Vizinho"]);
+      });
+    }
+
     it("texto que não é uma cidade conhecida continua filtrando pelo nome, sem arredores", async () => {
       await criarPonto({ nome: "A", cidade: "Joinville" });
 
