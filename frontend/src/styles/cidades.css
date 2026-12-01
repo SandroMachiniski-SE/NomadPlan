@@ -104,6 +104,69 @@
   box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.25));
 }
 
+/* Botão "Minha localização", no canto de baixo do mapa, acima da atribuição do OpenStreetMap. */
+.mapa-minha-localizacao {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 2.25rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.mapa-minha-localizacao__botao {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.25));
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.mapa-minha-localizacao__botao:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--primary-text);
+}
+
+.mapa-minha-localizacao__botao:disabled {
+  cursor: progress;
+}
+
+.mapa-minha-localizacao__botao[data-procurando="true"] .icon {
+  animation: mapa-procurando 1s ease-in-out infinite;
+}
+
+.mapa-minha-localizacao__botao .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.mapa-minha-localizacao__erro {
+  max-width: 16rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.25));
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+@keyframes mapa-procurando {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .mapa-dica {
   margin-top: 0.75rem;
 }
