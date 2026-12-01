@@ -150,10 +150,12 @@ export async function centroDaCidade(
   if (!dosPontos) return { latitude: municipios[0].latitude, longitude: municipios[0].longitude };
 
   const { latitude: lat, longitude: lng } = dosPontos;
-  const sede = municipios.reduce((melhor, atual) =>
-    distanciaMetros(lat, lng, atual.latitude, atual.longitude) < distanciaMetros(lat, lng, melhor.latitude, melhor.longitude)
-      ? atual
-      : melhor,
+  const sede = municipios.reduce(
+    (melhor, atual) =>
+      distanciaMetros(lat, lng, atual.latitude, atual.longitude) < distanciaMetros(lat, lng, melhor.latitude, melhor.longitude)
+        ? atual
+        : melhor,
+    municipios[0],
   );
 
   return { latitude: sede.latitude, longitude: sede.longitude };

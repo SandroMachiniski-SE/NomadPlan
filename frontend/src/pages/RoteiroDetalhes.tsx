@@ -30,7 +30,7 @@ import {
 
 type TipoDaNovaParada = "ponto" | "atividade" | "pernoite";
 
-// At\u00e9 onde, em volta da cidade escolhida, a lista de pontos para adicionar vai buscar.
+// Até onde, em volta da cidade escolhida, a lista de pontos para adicionar vai buscar.
 const RAIO_DOS_ARREDORES_KM = 30;
 
 const ROTULO_MOTIVO_VERSAO: Record<string, string> = {
