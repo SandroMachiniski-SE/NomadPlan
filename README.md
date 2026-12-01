@@ -123,6 +123,7 @@ npx playwright test
 | [docs/monitoramento.md](docs/monitoramento.md) | Observability with Prometheus and Grafana: metrics, dashboard and alerts (Portuguese) |
 | [docs/analise-estatica.md](docs/analise-estatica.md) | Static and security analysis with SonarCloud (Portuguese) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute: environment, tests, standards and pull requests (Portuguese) |
+| [docs/Manual-do-usuario-NomadPlan.pdf](docs/Manual-do-usuario-NomadPlan.pdf) | User manual: every feature and how to use it, step by step (Portuguese) |
 | [RFC.pdf](RFC.pdf) | Full project specification (requirements, business rules, flows) |
 
 ## 🗂️ Structure
