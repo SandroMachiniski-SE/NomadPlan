@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { StatusPonto } from "@prisma/client";
 import prisma from "../../lib/prisma";
-import { criarCliente, criarPonto, criarUsuario, iniciarServidor, limparBanco, type ServidorDeTeste } from "../suporte";
+import { criarCliente, criarMunicipio, criarPonto, criarUsuario, iniciarServidor, limparBanco, type ServidorDeTeste } from "../suporte";
 
 // Dia da semana (abreviado, como o texto de horário usa) de hoje + deslocamento.
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
@@ -206,6 +206,61 @@ describe("busca de pontos turísticos", () => {
 
       assert.deepEqual(nomes(await api("GET", "/pontos?lat=-26.3&lng=-48.84")), ["No mapa"]);
       assert.equal((await api("GET", "/pontos")).corpo.total, 2);
+    });
+  });
+
+  describe("cidade e arredores", () => {
+    const OURO_PRETO = { codigoIbge: 3146107, cidade: "Ouro Preto", uf: "MG", latitude: -20.3796, longitude: -43.512 };
+
+    it("cidade sem pontos: traz os da região (do mais perto ao mais longe) e deixa de fora o resto do país", async () => {
+      await criarMunicipio(OURO_PRETO);
+      await criarPonto({ nome: "Mariana", cidade: "Mariana", latitude: -20.3777, longitude: -43.4163 }); // ~10 km
+      await criarPonto({ nome: "Itabirito", cidade: "Itabirito", latitude: -20.2536, longitude: -43.8029 }); // ~33 km
+      await criarPonto({ nome: "Belo Horizonte", cidade: "Belo Horizonte", latitude: -19.9167, longitude: -43.9345 }); // ~62 km
+      await criarPonto({ nome: "Porto Alegre", cidade: "Porto Alegre", latitude: -30.0346, longitude: -51.2177 });
+
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Ouro%20Preto&arredoresKm=40")), ["Mariana", "Itabirito"]);
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Ouro%20Preto&arredoresKm=20")), ["Mariana"]);
+      // Sem pedir os arredores, a cidade continua valendo sozinha.
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Ouro%20Preto")), []);
+    });
+
+    it("cidade com pontos: os dela vêm primeiro, depois os da região por distância", async () => {
+      await criarMunicipio(OURO_PRETO);
+      await criarPonto({ nome: "Itabirito", cidade: "Itabirito", latitude: -20.2536, longitude: -43.8029 });
+      await criarPonto({ nome: "Mariana", cidade: "Mariana", latitude: -20.3777, longitude: -43.4163 });
+      await criarPonto({ nome: "Zé da Igreja", cidade: "Ouro Preto", latitude: -20.3856, longitude: -43.5035 });
+      await criarPonto({ nome: "Casa dos Contos", cidade: "Ouro Preto", latitude: -20.3855, longitude: -43.5044 });
+      await criarPonto({ nome: "Sem mapa", cidade: "Ouro Preto", latitude: null, longitude: null });
+      await criarPonto({ nome: "Belo Horizonte", cidade: "Belo Horizonte", latitude: -19.9167, longitude: -43.9345 });
+
+      const r = await api("GET", "/pontos?cidade=ouro%20preto&arredoresKm=40");
+
+      assert.equal(r.corpo.total, 5);
+      assert.deepEqual(nomes(r).slice(-2), ["Mariana", "Itabirito"]);
+      assert.deepEqual(nomes(r).slice(0, 3).sort(), ["Casa dos Contos", "Sem mapa", "Zé da Igreja"]);
+    });
+
+    it("combina com a categoria (onde dormir na região)", async () => {
+      await criarMunicipio(OURO_PRETO);
+      await criarPonto({ nome: "Pousada em Mariana", categoria: "Hospedagem", cidade: "Mariana", latitude: -20.3777, longitude: -43.4163 });
+      await criarPonto({ nome: "Igreja em Mariana", categoria: "Cultura", cidade: "Mariana", latitude: -20.3777, longitude: -43.4163 });
+
+      assert.deepEqual(
+        nomes(await api("GET", "/pontos?cidade=Ouro%20Preto&arredoresKm=30&categoria=Hospedagem")),
+        ["Pousada em Mariana"],
+      );
+    });
+
+    it("texto que não é uma cidade conhecida continua filtrando pelo nome, sem arredores", async () => {
+      await criarPonto({ nome: "A", cidade: "Joinville" });
+
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Cidade%20Inexistente&arredoresKm=30")), []);
+    });
+
+    it("rejeita raio inválido", async () => {
+      assert.equal((await api("GET", "/pontos?cidade=Joinville&arredoresKm=500")).status, 400);
+      assert.equal((await api("GET", "/pontos?cidade=Joinville&arredoresKm=0")).status, 400);
     });
   });
 

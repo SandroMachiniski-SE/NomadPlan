@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { estaAbertoNoHorario } from "./horarios";
 import { variantesDaCidade } from "./cidades";
+import { distanciaMetros } from "./geo";
+import { procurarMunicipio } from "./municipios";
 
 // Busca de pontos turísticos (RF08/RF09). Uma única consulta cobre busca por texto,
 // filtros, proximidade (PostGIS) e média de avaliações.
@@ -21,6 +23,12 @@ export interface FiltrosBusca {
   lat?: number;
   lng?: number;
   raioKm: number;
+  /**
+   * Com `cidade`: traz também os pontos num raio (km) em volta do centro da cidade, e não só os dela.
+   * Os da própria cidade vêm primeiro; os dos arredores, do mais perto para o mais longe.
+   * Funciona mesmo para cidade sem nenhum ponto cadastrado (o centro vem do município do IBGE).
+   */
+  arredoresKm?: number;
   limite: number;
   /** Quantos resultados pular (a página seguinte começa em `deslocamento + limite`). */
   deslocamento?: number;
@@ -114,10 +122,49 @@ function montarOrdenacao(filtros: FiltrosBusca, comCoordenadas: boolean): Prisma
   }
 }
 
+/**
+ * Centro da cidade digitada: onde estão os pontos dela (que também diz de qual cidade se fala quando
+ * há homônimas) ou, sem pontos, a sede do município no IBGE. Nulo se não for uma cidade conhecida.
+ */
+export async function centroDaCidade(
+  texto: string,
+  variantes: string[],
+): Promise<{ latitude: number; longitude: number } | null> {
+  const municipios = await procurarMunicipio(texto);
+  let dosPontos: { latitude: number; longitude: number } | null = null;
+
+  if (variantes.length > 0) {
+    const [media] = await prisma.$queryRaw<{ latitude: number | null; longitude: number | null }[]>`
+      SELECT AVG(latitude)::float8 AS latitude, AVG(longitude)::float8 AS longitude
+      FROM ponto_turistico
+      WHERE status = 'PUBLICADO' AND cidade IN (${Prisma.join(variantes)})
+        AND latitude IS NOT NULL AND longitude IS NOT NULL
+    `;
+
+    if (media?.latitude != null && media.longitude != null) {
+      dosPontos = { latitude: media.latitude, longitude: media.longitude };
+    }
+  }
+
+  if (municipios.length === 0) return dosPontos;
+  if (!dosPontos) return { latitude: municipios[0].latitude, longitude: municipios[0].longitude };
+
+  const { latitude: lat, longitude: lng } = dosPontos;
+  const sede = municipios.reduce((melhor, atual) =>
+    distanciaMetros(lat, lng, atual.latitude, atual.longitude) < distanciaMetros(lat, lng, melhor.latitude, melhor.longitude)
+      ? atual
+      : melhor,
+  );
+
+  return { latitude: sede.latitude, longitude: sede.longitude };
+}
+
 export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusca> {
   const comCoordenadas = filtros.lat !== undefined && filtros.lng !== undefined;
 
   const condicoes: Prisma.Sql[] = [Prisma.sql`p.status = 'PUBLICADO'`];
+  // Cidade + arredores: o que a ordenação precisa para pôr a cidade na frente e depois o mais perto.
+  let regiao: { naCidade: Prisma.Sql; centro: Prisma.Sql } | null = null;
 
   if (comCoordenadas) {
     condicoes.push(
@@ -131,11 +178,21 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
     // cidade inteira continua valendo como trecho do nome ("Florian").
     const variantes = await variantesDaCidade(filtros.cidade);
 
-    condicoes.push(
+    const naCidade =
       variantes.length > 0
         ? Prisma.sql`p.cidade IN (${Prisma.join(variantes)})`
-        : Prisma.sql`p.cidade ILIKE ${contem(filtros.cidade)}`,
-    );
+        : Prisma.sql`p.cidade ILIKE ${contem(filtros.cidade)}`;
+    const centro =
+      filtros.arredoresKm !== undefined && !comCoordenadas ? await centroDaCidade(filtros.cidade, variantes) : null;
+
+    if (centro) {
+      const ponto = Prisma.sql`ST_SetSRID(ST_MakePoint(${centro.longitude}, ${centro.latitude}), 4326)::geography`;
+
+      condicoes.push(Prisma.sql`(${naCidade} OR ST_DWithin(p.geom, ${ponto}, ${filtros.arredoresKm! * 1000}))`);
+      regiao = { naCidade, centro: ponto };
+    } else {
+      condicoes.push(naCidade);
+    }
   }
   if (filtros.categoria) condicoes.push(Prisma.sql`p.categoria ILIKE ${contem(filtros.categoria)}`);
   if (filtros.acessibilidade) {
@@ -172,6 +229,11 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
     WHERE ${Prisma.join(condicoes, " AND ")}
   `;
 
+  const ordemDaRegiao = regiao
+    ? Prisma.sql`CASE WHEN ${regiao.naCidade} THEN 0 ELSE 1 END,
+      CASE WHEN ${regiao.naCidade} THEN 0 ELSE ST_Distance(p.geom, ${regiao.centro}) END, `
+    : Prisma.empty;
+
   const linhas = await prisma.$queryRaw<(PontoBusca & { totalGeral: number })[]>`
     SELECT
       p.id, p.nome, p.descricao, p.categoria, p.cidade, p.endereco, p.latitude, p.longitude,
@@ -182,7 +244,7 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
       COUNT(*) OVER()::int AS "totalGeral"
       ${distancia}
     ${deOndeBuscar}
-    ORDER BY ${montarOrdenacao(filtros, comCoordenadas)}, p.id ASC
+    ORDER BY ${ordemDaRegiao}${montarOrdenacao(filtros, comCoordenadas)}, p.id ASC
     LIMIT ${limiteConsulta}
     OFFSET ${deslocamento}
   `;
