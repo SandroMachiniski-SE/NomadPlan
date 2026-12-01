@@ -25,12 +25,14 @@ function LocalDaParada({ nome, cidade, posicao, aoMudar }: LocalDaParadaProps) {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [foco, setFoco] = useState<{ latitude: number; longitude: number; zoom: number; pedido: number } | null>(null);
   const pedidoAtual = useRef(0);
+  // Com a posição já marcada (editando uma parada), o mapa abre nela e não vai para o centro da cidade.
+  const jaTinhaPosicao = useRef(posicao !== null);
 
   // O mapa abre na cidade escolhida (sem aviso nenhum: é só para a pessoa não começar pelo Brasil todo).
   useEffect(() => {
     const cidadeLimpa = cidade.trim();
 
-    if (!cidadeLimpa) return;
+    if (!cidadeLimpa || jaTinhaPosicao.current) return;
 
     let ativo = true;
 

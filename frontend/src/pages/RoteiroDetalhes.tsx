@@ -1023,6 +1023,7 @@ function RoteiroDetalhes() {
                           aoSalvar={buscarRoteiro}
                           somenteLeitura={!podeEditar}
                           numeroPessoas={roteiro!.numeroPessoas}
+                          cidadeDoMapa={cidadesDoDia(grupo.itens)[0] ?? roteiro!.cidade ?? ""}
                         />
                       </div>
                     )}

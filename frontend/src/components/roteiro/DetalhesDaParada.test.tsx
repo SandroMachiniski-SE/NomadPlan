@@ -7,6 +7,22 @@ const chamadas = vi.hoisted(() => ({ patch: vi.fn() }));
 
 vi.mock("../../services/api", () => ({ default: { patch: chamadas.patch } }));
 
+// O mapa de verdade é conferido no navegador; aqui basta saber o que ele recebe e devolve.
+vi.mock("./LocalDaParada", () => ({
+  default: ({ posicao, cidade, aoMudar }: { posicao: { latitude: number; longitude: number } | null; cidade: string; aoMudar: (p: { latitude: number; longitude: number } | null) => void }) => (
+    <div>
+      <span data-testid="local">{posicao ? `${posicao.latitude},${posicao.longitude}` : "sem local"}</span>
+      <span data-testid="cidade-do-mapa">{cidade}</span>
+      <button type="button" onClick={() => aoMudar({ latitude: -20.4, longitude: -43.5 })}>
+        marcar
+      </button>
+      <button type="button" onClick={() => aoMudar(null)}>
+        tirar
+      </button>
+    </div>
+  ),
+}));
+
 function item(extra: Partial<ItemRoteiro> = {}): ItemRoteiro {
   return {
     id: 7,
@@ -41,7 +57,7 @@ function item(extra: Partial<ItemRoteiro> = {}): ItemRoteiro {
   };
 }
 
-const abrir = () => fireEvent.click(screen.getByRole("button", { name: /Período, observação e custo|Editar detalhes/ }));
+const abrir = () => fireEvent.click(screen.getByRole("button", { name: /(Período, o|O)bservação e custo|Editar detalhes/ }));
 const custo = () => screen.getByPlaceholderText("0,00") as HTMLInputElement;
 const total = () => screen.getByLabelText("Custo total do local") as HTMLInputElement;
 const porPessoa = () => screen.getByLabelText("Custo por pessoa") as HTMLInputElement;
@@ -139,5 +155,54 @@ describe("DetalhesDaParada: custo total do local ou por pessoa", () => {
     fireEvent.click(porPessoa());
 
     expect(screen.getByText(/Informe o nº de pessoas no Orçamento/)).toBeTruthy();
+  });
+
+  describe("local da hospedagem digitada", () => {
+    const hospedagem = (extra: Partial<ItemRoteiro> = {}) =>
+      item({ idPonto: null, ponto: null, titulo: "Pousada do Zé", pernoite: true, ...extra });
+
+    it("uma hospedagem digitada pode ter o lugar editado; o salvamento leva a posição", async () => {
+      render(<DetalhesDaParada idRoteiro={1} item={hospedagem({ latitude: -26.3, longitude: -48.8 })} aoSalvar={vi.fn()} cidadeDoMapa="Ouro Preto" />);
+      abrir();
+
+      expect(screen.getByTestId("local").textContent).toBe("-26.3,-48.8");
+      expect(screen.getByTestId("cidade-do-mapa").textContent).toBe("Ouro Preto");
+
+      fireEvent.click(screen.getByRole("button", { name: "marcar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+      await waitFor(() => expect(chamadas.patch).toHaveBeenCalled());
+      expect(chamadas.patch).toHaveBeenCalledWith(
+        "/roteiros/1/itens/7",
+        expect.objectContaining({ latitude: -20.4, longitude: -43.5 }),
+      );
+    });
+
+    it("tirar do mapa envia nulos; sem posição nenhuma também", async () => {
+      render(<DetalhesDaParada idRoteiro={1} item={hospedagem({ latitude: -26.3, longitude: -48.8 })} aoSalvar={vi.fn()} />);
+      abrir();
+      fireEvent.click(screen.getByRole("button", { name: "tirar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+      await waitFor(() => expect(chamadas.patch).toHaveBeenCalled());
+      expect(chamadas.patch).toHaveBeenCalledWith("/roteiros/1/itens/7", expect.objectContaining({ latitude: null, longitude: null }));
+    });
+
+    it("ponto cadastrado e atividade livre não ganham o mapa nem enviam posição", async () => {
+      const { unmount } = render(<DetalhesDaParada idRoteiro={1} item={item()} aoSalvar={vi.fn()} />);
+      abrir();
+
+      expect(screen.queryByTestId("local")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+      await waitFor(() => expect(chamadas.patch).toHaveBeenCalled());
+      expect(chamadas.patch.mock.calls[0][1]).not.toHaveProperty("latitude");
+      unmount();
+
+      render(<DetalhesDaParada idRoteiro={1} item={item({ idPonto: null, ponto: null, titulo: "Rolê" })} aoSalvar={vi.fn()} />);
+      abrir();
+
+      expect(screen.queryByTestId("local")).toBeNull();
+    });
   });
 });
