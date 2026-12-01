@@ -9,16 +9,28 @@ interface PainelOrcamentoProps {
   idRoteiro: number;
   resumo: ResumoOrcamentoRoteiro;
   dataInicio: string | null;
+  /** Quantas pessoas viajam (o custo "por pessoa" das paradas é multiplicado por este número). */
+  numeroPessoas?: number;
   aoSalvar: () => void | Promise<void>;
   somenteLeitura?: boolean;
 }
 
 // Orçamento simples: soma dos custos previstos por dia e no total, comparada ao teto
 // de gastos que a pessoa definir.
-function PainelOrcamento({ idRoteiro, resumo, dataInicio, aoSalvar, somenteLeitura = false }: PainelOrcamentoProps) {
+function PainelOrcamento({
+  idRoteiro,
+  resumo,
+  dataInicio,
+  numeroPessoas = 1,
+  aoSalvar,
+  somenteLeitura = false,
+}: PainelOrcamentoProps) {
   const [teto, setTeto] = useState(
     resumo.orcamentoCentavos != null ? (resumo.orcamentoCentavos / 100).toFixed(2).replace(".", ",") : "",
   );
+  const [pessoas, setPessoas] = useState(String(numeroPessoas));
+  const [salvandoPessoas, setSalvandoPessoas] = useState(false);
+  const [erroPessoas, setErroPessoas] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -52,6 +64,30 @@ function PainelOrcamento({ idRoteiro, resumo, dataInicio, aoSalvar, somenteLeitu
       setErro(extrairMensagemErro(err, "Não foi possível salvar o orçamento."));
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function aoEnviarPessoas(evento: FormEvent) {
+    evento.preventDefault();
+
+    const quantas = Number(pessoas);
+
+    if (pessoas.trim() === "" || !Number.isInteger(quantas) || quantas < 1 || quantas > 100) {
+      setErroPessoas("Informe o número de pessoas, de 1 a 100.");
+      return;
+    }
+
+    try {
+      setSalvandoPessoas(true);
+      setErroPessoas(null);
+
+      await api.patch(`/roteiros/${idRoteiro}/anotacoes`, { numeroPessoas: quantas });
+      await aoSalvar();
+    } catch (err) {
+      console.error(err);
+      setErroPessoas(extrairMensagemErro(err, "Não foi possível salvar o número de pessoas."));
+    } finally {
+      setSalvandoPessoas(false);
     }
   }
 
@@ -138,6 +174,35 @@ function PainelOrcamento({ idRoteiro, resumo, dataInicio, aoSalvar, somenteLeitu
           </button>
         </div>
       </form>
+      )}
+
+      {!somenteLeitura && (
+        <form onSubmit={aoEnviarPessoas} className="form">
+          <label className="field">
+            <span>Número de pessoas</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={3}
+              value={pessoas}
+              aria-label="Número de pessoas"
+              onChange={(e) => setPessoas(e.target.value.replace(/[^0-9]/g, ""))}
+            />
+            <span className="field__hint">Multiplica os custos das paradas marcados como “por pessoa”.</span>
+          </label>
+
+          {erroPessoas && (
+            <div className="alert alert--error" role="alert">
+              <p>{erroPessoas}</p>
+            </div>
+          )}
+
+          <div>
+            <button type="submit" className="btn btn--outline btn--sm" disabled={salvandoPessoas}>
+              {salvandoPessoas ? "Salvando..." : "Salvar nº de pessoas"}
+            </button>
+          </div>
+        </form>
       )}
     </section>
   );

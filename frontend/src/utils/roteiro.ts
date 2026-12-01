@@ -1,3 +1,4 @@
+import type { ParadaNoMapa } from "../components/MapaRoteiro";
 import type { ItemRoteiro, PeriodoDoDia, Trecho } from "../types/roteiro";
 import { formatarDistancia, formatarDuracao } from "./formatar";
 
@@ -31,6 +32,35 @@ export const ROTULO_PERIODO: Record<PeriodoDoDia, string> = {
 /** Nome que aparece para a parada: o do ponto ou o título da atividade. */
 export function nomeDoItem(item: ItemRoteiro): string {
   return item.ponto?.nome ?? item.titulo ?? "Atividade";
+}
+
+/**
+ * A parada no mapa do roteiro: um ponto cadastrado ou uma parada livre com posição marcada (a hospedagem
+ * digitada). Atividade livre sem lugar não aparece. O número é o mesmo da lista (999 na pernoite).
+ */
+export function paradaNoMapa(item: ItemRoteiro, dia: number, indice: number): ParadaNoMapa[] {
+  const base = { dia, numero: item.pernoite ? 999 : indice + 1, pernoite: item.pernoite };
+
+  if (item.ponto) {
+    return [
+      { ...base, idPonto: item.ponto.id, nome: item.ponto.nome, categoria: item.ponto.categoria, latitude: item.ponto.latitude, longitude: item.ponto.longitude },
+    ];
+  }
+
+  if (item.latitude != null && item.longitude != null) {
+    return [
+      {
+        ...base,
+        idPonto: null,
+        nome: item.titulo ?? "Atividade",
+        categoria: item.pernoite ? "Hospedagem" : "Atividade",
+        latitude: item.latitude,
+        longitude: item.longitude,
+      },
+    ];
+  }
+
+  return [];
 }
 
 /** Cidades dos pontos do dia, sem repetir (atividades livres não têm cidade). */

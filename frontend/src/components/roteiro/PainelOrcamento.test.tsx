@@ -131,5 +131,37 @@ describe("PainelOrcamento", () => {
     render(<PainelOrcamento idRoteiro={9} resumo={resumo()} dataInicio={null} aoSalvar={vi.fn()} somenteLeitura />);
 
     expect(screen.queryByPlaceholderText("Ex.: 1500,00")).toBeNull();
+    expect(screen.queryByLabelText("Número de pessoas")).toBeNull();
+  });
+
+  it("salva o número de pessoas, que começa em 1, sem mexer no teto", async () => {
+    const aoSalvar = vi.fn();
+    render(<PainelOrcamento idRoteiro={9} resumo={resumo()} dataInicio={null} aoSalvar={aoSalvar} />);
+
+    const pessoas = screen.getByLabelText("Número de pessoas") as HTMLInputElement;
+    expect(pessoas.value).toBe("1");
+
+    fireEvent.change(pessoas, { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nº de pessoas" }));
+
+    await waitFor(() => expect(aoSalvar).toHaveBeenCalled());
+    expect(chamadas.patch).toHaveBeenCalledWith("/roteiros/9/anotacoes", { numeroPessoas: 4 });
+  });
+
+  it("número de pessoas vazio ou zero não é enviado; letras nem entram no campo", () => {
+    render(<PainelOrcamento idRoteiro={9} resumo={resumo()} dataInicio={null} aoSalvar={vi.fn()} numeroPessoas={3} />);
+
+    const pessoas = screen.getByLabelText("Número de pessoas") as HTMLInputElement;
+
+    expect(pessoas.value).toBe("3");
+
+    fireEvent.change(pessoas, { target: { value: "a2b" } });
+    expect(pessoas.value).toBe("2");
+
+    fireEvent.change(pessoas, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nº de pessoas" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("de 1 a 100");
+    expect(chamadas.patch).not.toHaveBeenCalled();
   });
 });

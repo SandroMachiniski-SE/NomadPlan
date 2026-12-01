@@ -135,6 +135,8 @@ roteirosRouter.get("/publico/:slug", async (req: Request, res: Response) => {
             periodo: true,
             pernoite: true,
             observacao: true,
+            latitude: true,
+            longitude: true,
             ponto: { select: pontoResumoSelecao },
           },
         },
@@ -226,10 +228,18 @@ const camposDaParadaSchema = z.object({
   pernoite: z.boolean().optional(),
   observacao: z.string().trim().max(500).optional(),
   custoCentavos: centavosSchema.optional(),
+  // O custo é por pessoa (o orçamento multiplica pelo número de pessoas do roteiro) em vez do total do local.
+  custoPorPessoa: z.boolean().optional(),
+  // Onde fica a parada livre (uma hospedagem digitada, por exemplo), marcado no mapa.
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 });
 
 const pontoOuTitulo = (parada: { idPonto?: number; titulo?: string }) => parada.idPonto !== undefined || !!parada.titulo;
 const MENSAGEM_PONTO_OU_TITULO = { message: "Informe o ponto turístico ou o título da atividade." };
+const localCompleto = (parada: { latitude?: number | null; longitude?: number | null }) =>
+  (parada.latitude == null) === (parada.longitude == null);
+const MENSAGEM_LOCAL_COMPLETO = { message: "Informe latitude e longitude juntas.", path: ["latitude"] };
 
 const pernaSchema = z.number().int().min(0).max(7);
 
@@ -278,7 +288,12 @@ const viagemSalvaSchema = viagemDeCarroSchema.extend({
 // Na criação o roteiro já pode vir com suas paradas (usado ao salvar um roteiro sugerido):
 // tudo é gravado junto ou nada é.
 const criarRoteiroSchema = camposDoRoteiroSchema.extend({
-  pontos: z.array(camposDaParadaSchema.refine(pontoOuTitulo, MENSAGEM_PONTO_OU_TITULO)).max(120).optional(),
+  pontos: z
+    .array(
+      camposDaParadaSchema.refine(pontoOuTitulo, MENSAGEM_PONTO_OU_TITULO).refine(localCompleto, MENSAGEM_LOCAL_COMPLETO),
+    )
+    .max(120)
+    .optional(),
   viagemDeCarro: viagemSalvaSchema.optional(),
 });
 
@@ -286,7 +301,8 @@ const atualizarRoteiroSchema = camposDoRoteiroSchema.partial();
 
 const adicionarItemSchema = camposDaParadaSchema
   .extend({ ordem: z.coerce.number().int().min(0).optional() })
-  .refine(pontoOuTitulo, MENSAGEM_PONTO_OU_TITULO);
+  .refine(pontoOuTitulo, MENSAGEM_PONTO_OU_TITULO)
+  .refine(localCompleto, MENSAGEM_LOCAL_COMPLETO);
 
 // Detalhes de uma parada: quem não for enviado não muda; null limpa o campo. O título só vale
 // para atividades livres (um ponto cadastrado já tem nome).
@@ -294,11 +310,16 @@ const detalhesDaParadaSchema = z
   .object({
     observacao: z.string().trim().max(500).nullable().optional(),
     custoCentavos: centavosSchema.nullable().optional(),
+    custoPorPessoa: z.boolean().optional(),
     titulo: tituloSchema.optional(),
     periodo: periodoSchema.nullable().optional(),
     pernoite: z.boolean().optional(),
+    // Posição marcada no mapa (só atividades livres); null nos dois limpa.
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
   })
-  .refine((d) => Object.values(d).some((v) => v !== undefined), { message: "Nada para atualizar." });
+  .refine((d) => Object.values(d).some((v) => v !== undefined), { message: "Nada para atualizar." })
+  .refine((d) => (d.latitude === undefined) === (d.longitude === undefined) && localCompleto(d), MENSAGEM_LOCAL_COMPLETO);
 
 const anotacoesSchema = z
   .object({
@@ -307,9 +328,11 @@ const anotacoesSchema = z
     // se mudaram desde então (outra aba, outra pessoa), a gravação é recusada em vez de apagar o que a outra salvou.
     notasAnteriores: z.string().trim().max(5000).nullable().optional(),
     orcamentoCentavos: centavosSchema.nullable().optional(),
+    // Quantas pessoas viajam (o custo "por pessoa" das paradas é multiplicado por este número).
+    numeroPessoas: z.number().int().min(1).max(100).optional(),
   })
-  .refine((d) => d.notas !== undefined || d.orcamentoCentavos !== undefined, {
-    message: "Informe as notas ou o orçamento.",
+  .refine((d) => d.notas !== undefined || d.orcamentoCentavos !== undefined || d.numeroPessoas !== undefined, {
+    message: "Informe as notas, o orçamento ou o número de pessoas.",
   });
 
 const novoItemChecklistSchema = z.object({ texto: z.string().trim().min(1).max(200) });
@@ -569,7 +592,7 @@ roteirosRouter.get("/:id", async (req: Request, res: Response) => {
       itens: comTrechos(roteiro.itens),
       cidades: cidadesDosItens(roteiro.itens),
       viagensEntreDias: viagensComEstrada(viagensEntreDias(roteiro.itens), trechos),
-      orcamento: resumirOrcamento(roteiro.itens, roteiro.orcamentoCentavos, trechosEstrada),
+      orcamento: resumirOrcamento(roteiro.itens, roteiro.orcamentoCentavos, trechosEstrada, roteiro.numeroPessoas),
       viagemDeCarro: viagemDoRoteiro(roteiro),
       trechosDeEstrada: trechos,
     });
@@ -687,6 +710,8 @@ roteirosRouter.post("/", async (req: Request, res: Response) => {
               pernoite: parada.pernoite ?? false,
               observacao: parada.observacao || null,
               custoCentavos: parada.custoCentavos ?? null,
+              custoPorPessoa: parada.custoPorPessoa ?? false,
+              ...(parada.idPonto === undefined ? { latitude: parada.latitude ?? null, longitude: parada.longitude ?? null } : {}),
             })),
           },
         },
@@ -918,6 +943,10 @@ roteirosRouter.post("/:id/itens", async (req: Request, res: Response) => {
             pernoite: pernoite ?? false,
             observacao: resultado.data.observacao || null,
             custoCentavos: resultado.data.custoCentavos ?? null,
+            custoPorPessoa: resultado.data.custoPorPessoa ?? false,
+            ...(idPonto === undefined
+              ? { latitude: resultado.data.latitude ?? null, longitude: resultado.data.longitude ?? null }
+              : {}),
           },
           include: {
             ponto: true,
@@ -1190,10 +1219,14 @@ roteirosRouter.patch("/:id/itens/:idItem", async (req: Request, res: Response) =
       return res.status(404).json({ erro: "Parada não encontrada neste roteiro." });
     }
 
-    const { observacao, custoCentavos, titulo, periodo, pernoite } = resultado.data;
+    const { observacao, custoCentavos, custoPorPessoa, titulo, periodo, pernoite, latitude, longitude } = resultado.data;
 
     if (titulo !== undefined && item.idPonto !== null) {
       return res.status(400).json({ erro: "Só atividades livres têm título; um ponto cadastrado usa o próprio nome." });
+    }
+
+    if (latitude !== undefined && item.idPonto !== null) {
+      return res.status(400).json({ erro: "Só atividades livres têm posição própria; um ponto cadastrado já tem a dele." });
     }
 
     const atualizado = await prisma.$transaction(async (tx) => {
@@ -1209,6 +1242,8 @@ roteirosRouter.patch("/:id/itens/:idItem", async (req: Request, res: Response) =
         data: {
           ...(observacao !== undefined ? { observacao: observacao || null } : {}),
           ...(custoCentavos !== undefined ? { custoCentavos } : {}),
+          ...(custoPorPessoa !== undefined ? { custoPorPessoa } : {}),
+          ...(latitude !== undefined ? { latitude, longitude } : {}),
           ...(titulo !== undefined ? { titulo } : {}),
           ...(periodo !== undefined ? { periodo } : {}),
           ...(pernoite !== undefined ? { pernoite } : {}),
@@ -1245,7 +1280,7 @@ roteirosRouter.patch("/:id/anotacoes", async (req: Request, res: Response) => {
       return res.status(404).json({ erro: "Roteiro não encontrado." });
     }
 
-    const { notas, notasAnteriores, orcamentoCentavos } = resultado.data;
+    const { notas, notasAnteriores, orcamentoCentavos, numeroPessoas } = resultado.data;
 
     // Gravar notas sem dizer de qual versão partiu é o que apagava, em silêncio, o que outra aba ou outra
     // pessoa tinha salvo. Um cliente antigo (página aberta antes da proteção) cai aqui e precisa recarregar.
@@ -1262,11 +1297,12 @@ roteirosRouter.patch("/:id/anotacoes", async (req: Request, res: Response) => {
       data: {
         ...(notas !== undefined ? { notas: notas || null } : {}),
         ...(orcamentoCentavos !== undefined ? { orcamentoCentavos } : {}),
+        ...(numeroPessoas !== undefined ? { numeroPessoas } : {}),
       },
     });
     const atual = await prisma.roteiro.findUnique({
       where: { id: id.data },
-      select: { id: true, notas: true, orcamentoCentavos: true },
+      select: { id: true, notas: true, orcamentoCentavos: true, numeroPessoas: true },
     });
 
     if (alteradas.count === 0) {
@@ -1846,6 +1882,9 @@ roteirosRouter.post("/:id/versoes/:versaoId/restaurar", async (req: Request, res
           ordem: indice,
           observacao: item.observacao,
           custoCentavos: item.custoCentavos ?? null,
+          custoPorPessoa: item.custoPorPessoa ?? false,
+          latitude: item.latitude ?? null,
+          longitude: item.longitude ?? null,
           titulo: item.titulo ?? null,
           periodo: item.periodo ?? null,
           pernoite: item.pernoite ?? false,

@@ -95,6 +95,113 @@ describe("planejamento da viagem: notas, orçamento e checklist", () => {
       assert.equal((await detalhe(criado.corpo.id)).orcamento.totalCentavos, 4000);
     });
 
+    it("custo por pessoa: o orçamento multiplica pelo número de pessoas do roteiro", async () => {
+      const { id, itens } = await roteiroComParadas();
+
+      assert.equal((await detalhe(id)).numeroPessoas, 1, "um roteiro novo é de uma pessoa");
+
+      const r = await api("PATCH", `/roteiros/${id}/itens/${itens[0].id}`, {
+        token: dono.token,
+        json: { custoCentavos: 5000, custoPorPessoa: true },
+      });
+      assert.equal(r.corpo.custoPorPessoa, true);
+      await api("PATCH", `/roteiros/${id}/itens/${itens[1].id}`, { token: dono.token, json: { custoCentavos: 10000 } });
+      assert.equal((await detalhe(id)).itens[1].custoPorPessoa, false, "sem marcar, o custo é o do local inteiro");
+
+      const pessoas = await api("PATCH", `/roteiros/${id}/anotacoes`, { token: dono.token, json: { numeroPessoas: 4 } });
+      assert.equal(pessoas.status, 200);
+      assert.equal(pessoas.corpo.numeroPessoas, 4);
+
+      const d = await detalhe(id);
+
+      assert.equal(d.numeroPessoas, 4);
+      assert.deepEqual(d.orcamento.porDia, { 1: 20_000, 2: 10_000 });
+      assert.equal(d.orcamento.totalCentavos, 30_000);
+
+      // Trocar de "por pessoa" para o total do local volta a somar só o valor digitado.
+      await api("PATCH", `/roteiros/${id}/itens/${itens[0].id}`, { token: dono.token, json: { custoPorPessoa: false } });
+      assert.equal((await detalhe(id)).orcamento.totalCentavos, 15_000);
+    });
+
+    it("valida o número de pessoas (1 a 100) e o custo por pessoa vai ao adicionar a parada", async () => {
+      const { id } = await roteiroComParadas(1);
+      const pessoas = (numeroPessoas: unknown) => api("PATCH", `/roteiros/${id}/anotacoes`, { token: dono.token, json: { numeroPessoas } });
+
+      assert.equal((await pessoas(0)).status, 400);
+      assert.equal((await pessoas(101)).status, 400);
+      assert.equal((await pessoas(2.5)).status, 400);
+      assert.equal((await pessoas(100)).status, 200);
+
+      const extra = await criarPonto({ nome: "Extra" });
+      const r = await api("POST", `/roteiros/${id}/itens`, {
+        token: dono.token,
+        json: { idPonto: extra.id, custoCentavos: 100, custoPorPessoa: true },
+      });
+
+      assert.equal(r.corpo.custoPorPessoa, true);
+    });
+
+    it("parada livre guarda a posição marcada no mapa; ponto cadastrado não aceita posição própria", async () => {
+      const { id, itens } = await roteiroComParadas(1);
+
+      const livre = await api("POST", `/roteiros/${id}/itens`, {
+        token: dono.token,
+        json: { titulo: "Pousada do Zé", pernoite: true, dia: 1, latitude: -26.3, longitude: -48.84 },
+      });
+
+      assert.equal(livre.status, 201, JSON.stringify(livre.corpo));
+      assert.equal(livre.corpo.latitude, -26.3);
+      assert.equal(livre.corpo.longitude, -48.84);
+
+      const comPosicao = (await detalhe(id)).itens.find((i: { titulo: string | null }) => i.titulo === "Pousada do Zé");
+      assert.equal(comPosicao.latitude, -26.3);
+
+      // Mudar a posição e limpar.
+      const nova = await api("PATCH", `/roteiros/${id}/itens/${livre.corpo.id}`, {
+        token: dono.token,
+        json: { latitude: -26.31, longitude: -48.85 },
+      });
+      assert.equal(nova.corpo.latitude, -26.31);
+      const limpa = await api("PATCH", `/roteiros/${id}/itens/${livre.corpo.id}`, {
+        token: dono.token,
+        json: { latitude: null, longitude: null },
+      });
+      assert.equal(limpa.corpo.latitude, null);
+      assert.equal(limpa.corpo.longitude, null);
+
+      // Só uma das duas, fora do mapa ou em ponto cadastrado: recusado.
+      const patch = (item: number, json: unknown) => api("PATCH", `/roteiros/${id}/itens/${item}`, { token: dono.token, json });
+      assert.equal((await patch(livre.corpo.id, { latitude: -26.3 })).status, 400);
+      assert.equal((await patch(livre.corpo.id, { latitude: 91, longitude: 0 })).status, 400);
+      assert.equal((await patch(itens[0].id, { latitude: -26.3, longitude: -48.8 })).status, 400);
+      assert.equal(
+        (await api("POST", `/roteiros/${id}/itens`, { token: dono.token, json: { titulo: "X", latitude: -26.3 } })).status,
+        400,
+      );
+    });
+
+    it("a posição e o custo por pessoa entram no retrato do histórico e voltam ao restaurar", async () => {
+      const { id } = await roteiroComParadas(1);
+      const livre = await api("POST", `/roteiros/${id}/itens`, {
+        token: dono.token,
+        json: { titulo: "Hostel", pernoite: true, latitude: -26.3, longitude: -48.84, custoCentavos: 9000, custoPorPessoa: true },
+      });
+
+      await api("PUT", `/roteiros/${id}`, { token: dono.token, json: { nome: "Outro nome" } });
+      await api("PATCH", `/roteiros/${id}/itens/${livre.corpo.id}`, {
+        token: dono.token,
+        json: { latitude: 10, longitude: 10, custoPorPessoa: false },
+      });
+
+      const versoes = (await api("GET", `/roteiros/${id}/versoes`, { token: dono.token })).corpo.dados as { id: number }[];
+      await api("POST", `/roteiros/${id}/versoes/${versoes[0].id}/restaurar`, { token: dono.token });
+
+      const hostel = (await detalhe(id)).itens.find((i: { titulo: string | null }) => i.titulo === "Hostel");
+
+      assert.equal(hostel.latitude, -26.3);
+      assert.equal(hostel.custoPorPessoa, true);
+    });
+
     it("valida os valores: sem negativos, sem decimais, sem exagero e sem corpo vazio", async () => {
       const { id, itens } = await roteiroComParadas(1);
       const patch = (json: unknown) => api("PATCH", `/roteiros/${id}/itens/${itens[0].id}`, { token: dono.token, json });

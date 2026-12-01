@@ -1494,6 +1494,48 @@ fieldset.field {
   gap: 0.5rem;
 }
 
+/* Custo previsto: "total do local" ou "por pessoa" (uma opção só). */
+.custo-tipo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.custo-tipo legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.custo-tipo label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+/* Marcar onde fica a hospedagem digitada: busca por endereço + mapa. */
+.local-da-parada {
+  grid-column: 1 / -1;
+}
+
+.local-da-parada__busca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.local-da-parada__busca .field {
+  flex: 1 1 220px;
+}
+
 .orcamento__total {
   display: flex;
   align-items: baseline;
