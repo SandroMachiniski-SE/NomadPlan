@@ -8,6 +8,7 @@ import {
   corDoDia,
   descreverTrecho,
   nomeDoItem,
+  paradaNoMapa,
   rotuloDoDia,
   totalDoDia,
 } from "./roteiro";
@@ -91,5 +92,54 @@ describe("roteiro", () => {
         item({ deslocamento: { metros: 500, minutos: 5 } }),
       ]),
     ).toEqual({ metros: 1500, minutos: 15 });
+  });
+});
+
+describe("paradaNoMapa", () => {
+  const ponto = {
+    id: 3,
+    nome: "Gruta da Lapa",
+    descricao: null,
+    categoria: "Aventura",
+    cidade: "Ouro Preto",
+    endereco: null,
+    latitude: -20.38,
+    longitude: -43.5,
+    faixaPreco: null,
+    acessibilidade: null,
+    siteOficial: null,
+    telefoneContato: null,
+    horarioFuncionamento: null,
+    imagemUrl: null,
+    seloVerificado: false,
+  };
+
+  it("ponto cadastrado: usa o nome, a categoria e a posição do ponto, com o número da lista", () => {
+    expect(paradaNoMapa(item({ idPonto: 3, ponto }), 2, 4)).toEqual([
+      { idPonto: 3, nome: "Gruta da Lapa", categoria: "Aventura", dia: 2, numero: 5, pernoite: false, latitude: -20.38, longitude: -43.5 },
+    ]);
+  });
+
+  it("hospedagem digitada com lugar marcado: aparece sem ponto, como pernoite (999)", () => {
+    expect(paradaNoMapa(item({ titulo: "Pousada do Zé", pernoite: true, latitude: -26.3, longitude: -48.8 }), 1, 0)).toEqual([
+      { idPonto: null, nome: "Pousada do Zé", categoria: "Hospedagem", dia: 1, numero: 999, pernoite: true, latitude: -26.3, longitude: -48.8 },
+    ]);
+  });
+
+  it("atividade livre com lugar marcado entra como atividade", () => {
+    const [parada] = paradaNoMapa(item({ titulo: "Rolê", latitude: -26.3, longitude: -48.8 }), 1, 1);
+
+    expect(parada.categoria).toBe("Atividade");
+    expect(parada.numero).toBe(2);
+  });
+
+  it("parada livre sem lugar (ou com só uma coordenada) não aparece no mapa", () => {
+    expect(paradaNoMapa(item({ titulo: "Dia livre" }), 1, 0)).toEqual([]);
+    expect(paradaNoMapa(item({ titulo: "Dia livre", latitude: -26.3, longitude: null }), 1, 0)).toEqual([]);
+    expect(paradaNoMapa(item({ pernoite: true }), 1, 0)).toEqual([]);
+  });
+
+  it("sem título, a atividade com lugar se chama Atividade", () => {
+    expect(paradaNoMapa(item({ latitude: 1, longitude: 2 }), 1, 0)[0].nome).toBe("Atividade");
   });
 });
