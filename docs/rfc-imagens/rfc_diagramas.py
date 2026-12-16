@@ -163,7 +163,7 @@ def c4_contexto():
 
     externos = [
         ("Servidor SMTP", "e-mails de recuperação\nde senha e de convites", "envia e-mails"),
-        ("OpenStreetMap", "mapas (tiles) e dados dos\npontos (Overpass API)", "mapas e\nimportação"),
+        ("OpenStreetMap", "mapas (tiles), pontos (Overpass)\ne endereços (Nominatim)", "mapas, pontos\ne endereços"),
         ("Wikimedia Commons", "fotos dos pontos importados,\ncom autor e licença", "fotos"),
         ("Overture Maps e IBGE", "telefones, sites e hospedagens;\nlista oficial de municípios", "dados abertos\n(importação)"),
         ("OSRM", "rotas de carro entre as\ncidades (viagem de carro)", "rotas"),
@@ -196,20 +196,23 @@ def c4_containers():
     caixa(ax, 80, 46, 28, 18, "API REST", "Node.js 22 + Express + TypeScript\nZod · JWT · bcrypt · Prisma\nrate limit · auditoria · métricas\nserve as imagens em /uploads", TEAL, TEAL_CLARO, tam=9)
     caixa(ax, 80, 10, 28, 18, "Banco de dados", "PostgreSQL 16 + PostGIS\n(índice geográfico GiST)\n19 tabelas", TEAL, TEAL_CLARO, tam=9)
     caixa(ax, 38, 10, 28, 18, "Arquivos enviados", "imagens de pontos e\nfotos de avaliações\n(pasta UPLOADS_DIR)", TEAL, TEAL_CLARO, tam=9)
+    # Monitoramento: o Prometheus coleta as métricas da API pela porta interna 9464 e o Grafana mostra os painéis e alertas.
+    caixa(ax, 38, 30.5, 28, 13, "Monitoramento", "Prometheus (métricas, 5 alertas)\nGrafana (painéis, HTTPS)", TEAL, TEAL_CLARO, tam=9)
 
     caixa(ax, 122, 58, 26, 14, "Servidor SMTP", "Gmail, Brevo, Mailpit...", CINZA, CINZA_CLARO, tam=9, tracejada=True)
     caixa(ax, 122, 14, 26, 14, "OpenStreetMap", "tiles do mapa · dados dos\npontos · fotos (Wikimedia)", CINZA, CINZA_CLARO, tam=9, tracejada=True)
-    caixa(ax, 122, 38, 26, 14, "Rotas e outras fontes", "OSRM · IBGE · Overture\nGoogle (opcional)", CINZA, CINZA_CLARO, tam=9, tracejada=True)
+    caixa(ax, 122, 38, 26, 14, "Rotas e outras fontes", "OSRM · IBGE · Nominatim\nOverture · Google (opcional)", CINZA, CINZA_CLARO, tam=9, tracejada=True)
 
     seta(ax, (24, 49), (38, 55), "HTTPS", pos=0.5, desloc=(0, 3))
     seta(ax, (66, 55), (80, 55), None)
     ax.text(73, 59.5, "JSON / HTTPS\nBearer JWT", ha="center", fontsize=6.3, color=CINZA)
     seta(ax, (94, 46), (94, 28), "SQL (Prisma)", pos=0.5, desloc=(8, 0))
-    seta(ax, (80, 50), (66, 24), "grava / lê", pos=0.45, desloc=(-5, 1.5))
+    seta(ax, (80, 47), (66, 20), "grava / lê", pos=0.55, desloc=(5.5, 0))
     seta(ax, (108, 58), (122, 64), "SMTP", pos=0.5, desloc=(0, 2.5))
     # Os pontos vêm de um script da própria API, rodado pela equipe (não a cada requisição).
     seta(ax, (108, 49), (122, 22), "importação\n(osm:baixar)", pos=0.5, desloc=(1, -5))
-    seta(ax, (108, 53), (122, 46), "rotas e\nmunicípios", pos=0.5, desloc=(0, 4.5))
+    seta(ax, (108, 53), (122, 46), "rotas, municípios\ne endereços", pos=0.5, desloc=(0, 4.5))
+    seta(ax, (66, 40), (80, 49), "coleta as\nmétricas", pos=0.45, desloc=(-1, 4))
 
     # O mapa é desenhado no navegador: os tiles vêm do OpenStreetMap direto para o usuário.
     ax.plot([13, 13, 135], [40, 0.5, 0.5], color=CINZA, linewidth=1.1, linestyle="--", solid_capstyle="butt")
@@ -235,15 +238,16 @@ def c4_componentes():
 
     grupo(30, 66, 128, 26, "Middlewares (toda requisição)", CORAL)
     mids = [
+        ("Métricas", "Prometheus:\ncontagem e tempo"),
         ("Segurança HTTP", "helmet · CORS ·\nlimite de corpo"),
         ("Autenticação", "JWT conferido\nno banco"),
         ("Autorização", "papel mínimo\npor rota"),
         ("Limites de taxa", "login · cadastro ·\ncontribuições"),
         ("Acesso ao roteiro", "dono · editor ·\nleitor"),
-        ("Upload", "tipo real do arquivo\ne tamanho"),
+        ("Upload", "tipo real do\narquivo e tamanho"),
     ]
     for i, (t, s) in enumerate(mids):
-        caixa(ax, 32 + i * 21, 68, 19.5, 16, t, s, CORAL, CORAL_CLARO, tam=7.5)
+        caixa(ax, 32 + i * 18, 68, 16.8, 16, t, s, CORAL, CORAL_CLARO, tam=7.2)
 
     grupo(30, 37, 128, 25, "Rotas (controladores)", TEAL)
     rotas = ["/auth", "/pontos", "/roteiros", "/cidades", "/convites\n/salvos", "/sugestoes\n/verificacoes\n/avaliacoes", "/notificacoes", "/admin"]
@@ -256,7 +260,7 @@ def c4_componentes():
         ("Recomendação", "planejador com horários,\ndistância e similaridade"),
         ("Trajeto", "trechos e otimização\n(vizinho + 2-opt)"),
         ("Viagem de carro", "dias por km ou horas,\npernoite e combustível"),
-        ("Cidades e rotas", "municípios (IBGE) ·\nOSRM · cache de rotas"),
+        ("Cidades e rotas", "IBGE · Nominatim\n(endereços) · OSRM"),
         ("Fontes de dados", "OSM · Overture · Google\ncuradoria oficial"),
         ("Orçamento", "custos por dia\ne teto"),
         ("Versionamento", "histórico de pontos\ne roteiros"),
@@ -310,13 +314,13 @@ def der():
     tabela("solicitacao_verificacao", 4, 10, ["PK id", "FK id_ponto · FK id_solicitante", "comprovacao · status"], w=34)
 
     # coluna dos roteiros
-    tabela("roteiro", 98, 84, ["PK id", "FK id_usuario → usuario (dono)", "nome · cidade · datas", "publico · slug_publico", "notas · orcamento_centavos", "FK viagem_origem · km_por_dia · horas", "viagem_volta · consumo · preco_litro"], w=38)
-    tabela("item_roteiro", 98, 52, ["PK id", "FK id_roteiro · FK id_ponto (opcional)", "titulo · periodo · pernoite", "dia · ordem", "observacao · custo_centavos"], w=38)
+    tabela("roteiro", 98, 84, ["PK id", "FK id_usuario → usuario (dono)", "nome · cidade · datas", "publico · slug_publico", "notas · orcamento · numero_pessoas", "FK viagem_origem · km_por_dia · horas", "viagem_volta · consumo · preco_litro"], w=38)
+    tabela("item_roteiro", 98, 52, ["PK id", "FK id_roteiro · FK id_ponto (opcional)", "titulo · periodo · pernoite", "dia · ordem · observacao", "custo_centavos · custo_por_pessoa", "latitude · longitude (local digitado)"], w=38)
 
     # viagem de carro: trechos da estrada, municípios do IBGE e rotas guardadas
     tabela("trecho_estrada", 98, 29, ["PK id", "FK id_roteiro", "dia · perna · noite", "de_nome → para_nome", "metros · segundos · litros", "tracado (JSON)"], ROXO, ROXO_CLARO, w=38)
     tabela("rota_em_cache", 98, 8, ["PK id", "FK codigo_origem · codigo_destino", "metros · segundos", "tracado (LineString)", "perfil (JSON) · buscada_em"], ROXO, ROXO_CLARO, w=38)
-    tabela("municipio", 146, 24, ["PK codigo_ibge", "nome · uf", "latitude · longitude", "geom (PostGIS)", "resumo_osm (JSON)"], ROXO, ROXO_CLARO, w=34)
+    tabela("municipio", 146, 24, ["PK codigo_ibge", "nome · uf · populacao", "latitude · longitude", "geom (PostGIS)", "resumo_osm (JSON)"], ROXO, ROXO_CLARO, w=34)
 
     # coluna da colaboração e apoio ao roteiro
     tabela("colaborador_roteiro", 146, 108, ["PK id", "FK id_roteiro · FK id_usuario", "papel (EDITOR | LEITOR)"], ROXO, ROXO_CLARO, w=34)
