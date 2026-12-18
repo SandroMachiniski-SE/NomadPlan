@@ -46,6 +46,8 @@ interface Etapa {
 
 const MAX_ETAPAS = 6;
 const MAX_DIAS_GERADOS = 14;
+// Com viagem de carro o total inclui a estrada: vale o limite do roteiro.
+const MAX_DIAS_VIAGEM_DE_CARRO = 30;
 
 function GerarRoteiro() {
   const { usuario } = useAuth();
@@ -88,6 +90,7 @@ function GerarRoteiro() {
   const cidadesDisponiveis = useCidadesDisponiveis();
 
   const totalDias = etapas.reduce((soma, etapa) => soma + etapa.dias, 0);
+  const limiteDeDias = viagem.ativa ? MAX_DIAS_VIAGEM_DE_CARRO : MAX_DIAS_GERADOS;
 
   function alternarInteresse(categoria: string) {
     setInteresses((atual) =>
@@ -203,8 +206,8 @@ function GerarRoteiro() {
       return;
     }
 
-    if (totalDias > MAX_DIAS_GERADOS) {
-      setErro(`O roteiro gerado tem no máximo ${MAX_DIAS_GERADOS} dias.`);
+    if (totalDias > limiteDeDias) {
+      setErro(`O roteiro gerado tem no máximo ${limiteDeDias} dias.`);
       return;
     }
 
@@ -375,7 +378,7 @@ function GerarRoteiro() {
                   <input
                     type="number"
                     min={1}
-                    max={MAX_DIAS_GERADOS}
+                    max={limiteDeDias}
                     value={etapa.dias}
                     onChange={(e) => atualizarEtapa(indice, { dias: Math.max(1, Number(e.target.value) || 1) })}
                   />

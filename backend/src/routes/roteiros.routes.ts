@@ -5,7 +5,7 @@ import prisma from "../lib/prisma";
 import { Prisma, StatusPonto } from "@prisma/client";
 import { autenticar } from "../middleware/auth";
 import { limiteViagemDeCarro } from "../middleware/rateLimit";
-import { gerarRoteiroSugerido, inicioPadrao, MAX_DIAS_GERADOS } from "../lib/recomendacao";
+import { gerarRoteiroSugerido, inicioPadrao, MAX_DIAS_GERADOS, MAX_DIAS_VIAGEM_DE_CARRO } from "../lib/recomendacao";
 import { registrarAuditoria } from "../lib/auditoria";
 import { registrarEvento } from "../lib/metricasUso";
 import { ehViolacaoDeUnicidade } from "../lib/prismaErros";
@@ -263,7 +263,7 @@ const viagemDeCarroSchema = z.object({
 const viagemSalvaSchema = viagemDeCarroSchema.extend({
   origem: z.number().int().positive(),
   etapas: z
-    .array(z.object({ codigoIbge: z.number().int().positive(), dias: z.number().int().min(1).max(MAX_DIAS_GERADOS) }))
+    .array(z.object({ codigoIbge: z.number().int().positive(), dias: z.number().int().min(1).max(MAX_DIAS_VIAGEM_DE_CARRO) }))
     .min(1)
     .max(6),
   horasDisponiveis: z.number().positive().max(24),
@@ -365,7 +365,7 @@ const gerarRoteiroSchema = z
           cidade: z.string().trim().min(1).max(120),
           // Município escolhido na busca (viagem de carro); sem ele, é procurado pelo nome.
           codigoIbge: z.number().int().positive().optional(),
-          dias: z.coerce.number().int().min(1).max(MAX_DIAS_GERADOS),
+          dias: z.coerce.number().int().min(1).max(MAX_DIAS_VIAGEM_DE_CARRO),
         }),
       )
       .min(1)
@@ -380,8 +380,12 @@ const gerarRoteiroSchema = z
     viagemDeCarro: viagemDeCarroSchema.optional(),
   })
   .refine((d) => d.cidade || (d.etapas && d.etapas.length > 0), { message: "Informe a cidade ou as etapas da viagem." })
-  .refine((d) => !d.etapas || d.etapas.reduce((soma, e) => soma + e.dias, 0) <= MAX_DIAS_GERADOS, {
-    message: `O roteiro gerado tem no máximo ${MAX_DIAS_GERADOS} dias.`,
+  .superRefine((d, ctx) => {
+    const limite = d.viagemDeCarro ? MAX_DIAS_VIAGEM_DE_CARRO : MAX_DIAS_GERADOS;
+
+    if (d.etapas && d.etapas.reduce((soma, e) => soma + e.dias, 0) > limite) {
+      ctx.addIssue({ code: "custom", message: `O roteiro gerado tem no máximo ${limite} dias.` });
+    }
   });
 
 // A participação (e o nível de acesso) de quem chama já foi conferida pelo middleware de

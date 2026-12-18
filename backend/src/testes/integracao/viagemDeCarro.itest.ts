@@ -87,6 +87,32 @@ describe("viagem de carro no gerador de roteiro", () => {
     assert.equal(r.corpo.viagemDeCarro.horasDisponiveis, 6);
   });
 
+  it("o total pedido vai até 30 dias com viagem de carro (14 sem ela) e passar disso dá 400", async () => {
+    await criarMunicipio(JOINVILLE);
+    await criarPonto({ nome: "Museu de Joinville", cidade: "Joinville" });
+    const { token } = await comCasa(JOINVILLE);
+
+    const trinta = await gerar(token, { etapas: [{ cidade: "Joinville", dias: 30 }], viagemDeCarro: {} });
+    assert.equal(trinta.status, 200, JSON.stringify(trinta.corpo));
+
+    const passou = await gerar(token, { etapas: [{ cidade: "Joinville", dias: 31 }], viagemDeCarro: {} });
+    assert.equal(passou.status, 400);
+
+    const duasCidades = await gerar(token, {
+      etapas: [
+        { cidade: "Joinville", dias: 20 },
+        { cidade: "Joinville", dias: 11 },
+      ],
+      viagemDeCarro: {},
+    });
+    assert.equal(duasCidades.status, 400);
+    assert.match(JSON.stringify(duasCidades.corpo), /no máximo 30 dias/);
+
+    const semCarro = await gerar(token, { etapas: [{ cidade: "Joinville", dias: 15 }] });
+    assert.equal(semCarro.status, 400);
+    assert.match(JSON.stringify(semCarro.corpo), /no máximo 14 dias/);
+  });
+
   it("sem casa e sem origem dá 400 'Informe de onde você sai.'", async () => {
     await prepararBrasilia(viagem);
     const { token } = await comCasa(null);
