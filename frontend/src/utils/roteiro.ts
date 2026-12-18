@@ -2,7 +2,7 @@ import type { ParadaNoMapa } from "../components/MapaRoteiro";
 import type { ItemRoteiro, PeriodoDoDia, Trecho } from "../types/roteiro";
 import { formatarDistancia, formatarDuracao } from "./formatar";
 
-export const MAX_DIAS = 30;
+export const MAX_DIAS = 90;
 
 // Uma cor por dia, para ligar a lista ao mapa. Repete a partir do 8º dia.
 const CORES_DOS_DIAS = ["#0b6f7b", "#c2512f", "#6b4fbb", "#2f8f4e", "#b8860b", "#c23a6b", "#3a6fc2"];

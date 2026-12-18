@@ -99,9 +99,8 @@ export interface ResultadoRecomendacao {
   dias: DiaDoRoteiroGerado[];
 }
 
-export const MAX_DIAS_GERADOS = 14;
-// Com viagem de carro o total pedido inclui a estrada: o limite é o do roteiro (30 dias).
-export const MAX_DIAS_VIAGEM_DE_CARRO = 30;
+// Dias de um roteiro (gerado ou montado à mão); com viagem de carro o total inclui a estrada.
+export const MAX_DIAS_GERADOS = 90;
 // Dia de viagem que deixa menos que isso livre fica só com a estrada.
 const HORAS_MINIMAS_PARA_PASSEIO = DURACAO_VISITA_MIN / 60;
 

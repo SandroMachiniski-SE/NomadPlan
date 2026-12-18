@@ -72,12 +72,12 @@ describe("roteiro por dia, trajeto e otimização", () => {
       assert.deepEqual((await itensDe(id)).map((i) => i.dia), [1, 2, 2]);
     });
 
-    it("recusa dia fora de 1 a 30", async () => {
+    it("recusa dia fora de 1 a 90", async () => {
       const a = await naLinha("A", 0);
       const id = await roteiroCom([{ ponto: a }]);
       const b = await naLinha("B", 1);
 
-      for (const dia of [0, 31, -1, "x"]) {
+      for (const dia of [0, 91, -1, "x"]) {
         const r = await api("POST", `/roteiros/${id}/itens`, { token: dono.token, json: { idPonto: b.id, dia } });
         assert.equal(r.status, 400, `dia ${dia}`);
       }
