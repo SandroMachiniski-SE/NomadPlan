@@ -419,6 +419,7 @@ function GerarRoteiro() {
             </button>
             <span className="field__hint">
               {totalDias} {totalDias === 1 ? "dia" : "dias"} no total
+              {viagem.ativa && ", contando os dias de estrada"}
               {cidadesDisponiveis.length > 0 &&
                 ` · com pontos cadastrados: ${cidadesDisponiveis.map((c) => c.cidade).join(", ")}`}
               .

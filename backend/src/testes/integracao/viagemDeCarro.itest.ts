@@ -47,11 +47,12 @@ describe("viagem de carro no gerador de roteiro", () => {
   const gerar = (token: string, json: Record<string, unknown>) =>
     api("POST", "/roteiros/gerar", { token, json: { horasDisponiveis: 6, dataHoraInicio: INICIO, ...json } });
 
-  it("Joinville → Brasília 4 dias, alvo 500: 2 noites, dia 3 de estrada e Brasília do dia 4 ao 7", async () => {
+  it("Joinville → Brasília 7 dias no total, alvo 500: 2 noites, dia 3 de estrada e 4 dias em Brasília, do 4 ao 7", async () => {
     await prepararBrasilia(viagem);
     const { token } = await comCasa(JOINVILLE);
 
-    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
+    // Os 7 dias pedidos são o total da viagem: 3 de estrada (2 noites e a chegada) e 4 na cidade.
+    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 7 }], viagemDeCarro: {} });
 
     assert.equal(r.status, 200, JSON.stringify(r.corpo));
     const [ida] = r.corpo.viagemDeCarro.pernas;
@@ -76,10 +77,12 @@ describe("viagem de carro no gerador de roteiro", () => {
       r.corpo.dias.map((d: { dia: number }) => d.dia),
       [4, 5, 6, 7],
     );
+    assert.equal(Math.max(...r.corpo.dias.map((d: { dia: number }) => d.dia)), 7, "o último dia é o total pedido");
     assert.ok(r.corpo.pontos.every((p: { dia: number }) => p.dia >= 4));
     assert.equal(r.corpo.viagemDeCarro.origem.codigoIbge, 4209102);
     // As etapas voltam resolvidas nos municípios, para o salvamento mandar os códigos.
-    assert.deepEqual(r.corpo.viagemDeCarro.etapas, [{ codigoIbge: 5300108, cidade: "Brasília", uf: "DF", dias: 4 }]);
+    // O salvamento manda de volta os mesmos dias pedidos (o total) e refaz a mesma conta.
+    assert.deepEqual(r.corpo.viagemDeCarro.etapas, [{ codigoIbge: 5300108, cidade: "Brasília", uf: "DF", dias: 7 }]);
     // As horas de passeio usadas no plano, para o salvamento mandar as mesmas.
     assert.equal(r.corpo.viagemDeCarro.horasDisponiveis, 6);
   });
@@ -88,12 +91,12 @@ describe("viagem de carro no gerador de roteiro", () => {
     await prepararBrasilia(viagem);
     const { token } = await comCasa(null);
 
-    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 2 }], viagemDeCarro: {} });
+    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 5 }], viagemDeCarro: {} });
 
     assert.equal(r.status, 400);
     assert.equal(r.corpo.erro, "Informe de onde você sai.");
 
-    const comOrigem = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 2 }], viagemDeCarro: { origem: 4209102 } });
+    const comOrigem = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 5 }], viagemDeCarro: { origem: 4209102 } });
     assert.equal(comOrigem.status, 200);
   });
 
@@ -150,7 +153,8 @@ describe("viagem de carro no gerador de roteiro", () => {
     );
     viagem.naEstrada(destino, () => ({ corpo: estradaReta(1120) }));
     const { token } = await comCasa(JOINVILLE);
-    const etapas = [{ cidade: "Destino/GO", dias: 1 }];
+    // Total pedido: a estrada (2 a 3 dias) e ao menos 1 dia na cidade.
+    const etapas = [{ cidade: "Destino/GO", dias: 4 }];
 
     const padrao = (await gerar(token, { etapas, viagemDeCarro: {} })).corpo.viagemDeCarro.pernas[0];
     assert.deepEqual(
@@ -183,7 +187,7 @@ describe("viagem de carro no gerador de roteiro", () => {
     viagem.estado.overpassFora = true;
     const { token } = await comCasa(JOINVILLE);
 
-    const r = await gerar(token, { etapas: [{ cidade: "Destino/GO", dias: 1 }], viagemDeCarro: {} });
+    const r = await gerar(token, { etapas: [{ cidade: "Destino/GO", dias: 4 }], viagemDeCarro: {} });
 
     const noite = r.corpo.viagemDeCarro.pernas[0].trechos[0].pernoite;
     assert.equal(noite.cidade, "Grande");
@@ -230,19 +234,19 @@ describe("viagem de carro no gerador de roteiro", () => {
     assert.equal(r.corpo.dias[0].viagem.minutos, Math.round(ida.segundos / 60));
   });
 
-  it("mais de 21 dias dá 400 com a explicação", async () => {
+  it("pedir menos dias do que a estrada e um dia na cidade precisam dá 400 com a explicação", async () => {
     await criarMunicipio(JOINVILLE);
     const longe = await criarMunicipio(noKm(1000040, "Muito Longe", 3000, 0));
     viagem.naEstrada(longe, () => ({ corpo: estradaReta(3000) }));
     const { token } = await comCasa(JOINVILLE);
 
-    // 19 noites de estrada (de 150 em 150 km) + a chegada descontada do 1º dia + 3 dias na cidade = 22.
+    // 19 noites de estrada (de 150 em 150 km) + a chegada = 20 dias só para chegar e 1 na cidade: pedir 3 não cabe.
     const r = await gerar(token, { etapas: [{ cidade: "Muito Longe/GO", dias: 3 }], viagemDeCarro: { kmPorDia: 150 } });
 
     assert.equal(r.status, 400);
     assert.equal(
       r.corpo.erro,
-      "Com 150 km por dia a viagem passa de 21 dias; aumente os km por dia ou diminua os dias nas cidades.",
+      "Com 150 km por dia a viagem precisa de pelo menos 20 dias (a estrada e um dia em cada cidade), e você pediu 3; aumente os dias ou os km por dia.",
     );
   });
 
@@ -263,7 +267,7 @@ describe("viagem de carro no gerador de roteiro", () => {
     viagem.naEstrada(BRASILIA, () => ({ status: 503, corpo: {} }));
     const { token } = await comCasa(JOINVILLE);
 
-    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: {} });
+    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
 
     assert.equal(r.status, 503);
     assert.equal(r.corpo.erro, "Não consegui calcular a rota agora; tente de novo em alguns minutos.");
@@ -274,7 +278,7 @@ describe("viagem de carro no gerador de roteiro", () => {
     viagem.estado.overpassFora = true;
     const { token } = await comCasa(JOINVILLE);
 
-    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: {} });
+    const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
 
     assert.equal(r.status, 200, JSON.stringify(r.corpo));
     assert.equal(viagem.chamadas("overpass").length, 1);
@@ -302,7 +306,8 @@ describe("viagem de carro no gerador de roteiro", () => {
 
       const r = await gerar(token, {
         etapas: [
-          { cidade: "Brasília, DF", dias: 2 },
+          // Total: 2 dias em cada cidade e 6 de estrada (3 na ida e 3 na volta); a conta tira da maior.
+          { cidade: "Brasília, DF", dias: 8 },
           { cidade: "Goiânia", dias: 2 },
         ],
         viagemDeCarro: { comVolta: true },
@@ -333,20 +338,24 @@ describe("viagem de carro no gerador de roteiro", () => {
       });
     });
 
-    it("o limite de 21 dias conta a estrada de ida e a de volta", async () => {
+    it("a estrada de ida e a de volta saem do total: com a volta, o mesmo pedido pode não caber", async () => {
       await prepararBrasilia(viagem);
       viagem.naEstrada(JOINVILLE, () => ({ corpo: estradaReta(1501) }));
       const { token } = await comCasa(JOINVILLE);
-      const etapas = [{ cidade: "Brasília, DF", dias: 14 }];
+      const etapas = [{ cidade: "Brasília, DF", dias: 8 }];
 
-      // 300 km por dia, com as cidades da estrada nos km 500 e 1.000: só a ida cabe nos 21 dias
-      // (dias de estrada + 14 na cidade); com a volta a viagem passa de 21.
+      // 300 km por dia: a ida ocupa 5 dias de estrada e sobram 3 na cidade; com a volta (mais 6, já
+      // que a chegada em casa é sempre um dia de estrada) o mínimo é 12 dias, e 8 não cabem.
       const soIda = await gerar(token, { etapas, viagemDeCarro: { kmPorDia: 300 } });
       assert.equal(soIda.status, 200, JSON.stringify(soIda.corpo));
+      assert.deepEqual(
+        [...new Set(soIda.corpo.dias.map((d: { dia: number }) => d.dia))],
+        [6, 7, 8],
+      );
 
       const comVolta = await gerar(token, { etapas, viagemDeCarro: { kmPorDia: 300, comVolta: true } });
       assert.equal(comVolta.status, 400);
-      assert.match(comVolta.corpo.erro, /passa de 21 dias/);
+      assert.match(comVolta.corpo.erro, /precisa de pelo menos 12 dias.*você pediu 8/);
     });
 
     it("escolhas e decisões de uma perna não mexem nas outras", async () => {
@@ -355,7 +364,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       const { token } = await comCasa(JOINVILLE);
 
       const r = await gerar(token, {
-        etapas: [{ cidade: "Brasília, DF", dias: 1 }],
+        etapas: [{ cidade: "Brasília, DF", dias: 8 }],
         viagemDeCarro: { comVolta: true, escolhas: [{ perna: 1, noite: 1, codigoIbge: a2.codigoIbge }] },
       });
 
@@ -371,7 +380,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       viagem.estado.overpassFora = true;
       const { token } = await comCasa(JOINVILLE);
 
-      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: { comVolta: true } });
+      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 8 }], viagemDeCarro: { comVolta: true } });
 
       assert.equal(r.status, 200, JSON.stringify(r.corpo));
       assert.equal(r.corpo.viagemDeCarro.pernas.length, 2);
@@ -385,7 +394,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       const { token } = await comCasa(JOINVILLE);
 
       const r = await gerar(token, {
-        etapas: [{ cidade: "Brasília, DF", dias: 1 }],
+        etapas: [{ cidade: "Brasília, DF", dias: 4 }],
         viagemDeCarro: { consumoKmPorLitro: 12, precoLitroCentavos: 629 },
       });
 
@@ -405,7 +414,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       await prepararBrasilia(viagem);
       const { token } = await comCasa(JOINVILLE);
 
-      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: { consumoKmPorLitro: 12 } });
+      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: { consumoKmPorLitro: 12 } });
 
       assert.equal(r.status, 200);
       assert.equal(r.corpo.viagemDeCarro.combustivel, null);
@@ -417,7 +426,7 @@ describe("viagem de carro no gerador de roteiro", () => {
   it("o preparo para a banca espera mais pelo Overpass", async () => {
     await prepararBrasilia(viagem);
     const { usuario } = await comCasa(JOINVILLE);
-    const entrada = await resolverEntradaDaViagem({}, [{ cidade: "Brasília/DF", dias: 1 }], usuario.id, 6);
+    const entrada = await resolverEntradaDaViagem({}, [{ cidade: "Brasília/DF", dias: 4 }], usuario.id, 6);
 
     await planejarViagemDeCarro(entrada, { tempoLimiteDosResumosMs: 175_000 });
 
@@ -524,7 +533,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       await prepararBrasilia(viagem);
       const { token } = await comCasa(JOINVILLE);
 
-      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: {} });
+      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
 
       assert.deepEqual(r.corpo.viagemDeCarro.preparos, []);
     });
@@ -616,7 +625,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       viagem.estado.ofertas = viagem.estado.ofertas.filter((o) => o.municipio.codigoIbge === b.codigoIbge);
       const { token } = await comCasa(JOINVILLE);
 
-      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: {} });
+      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
 
       assert.equal(r.status, 200, JSON.stringify(r.corpo));
       const [noite1] = r.corpo.viagemDeCarro.pernas[0].trechos as TrechoComProposta[];
@@ -632,7 +641,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       assert.ok(Math.abs(noite1.pernoite!.proximaOpcao!.kmDoDia - 1001) < 5, `km do dia ${noite1.pernoite!.proximaOpcao!.kmDoDia}`);
 
       const aceita = await gerar(token, {
-        etapas: [{ cidade: "Brasília, DF", dias: 1 }],
+        etapas: [{ cidade: "Brasília, DF", dias: 4 }],
         viagemDeCarro: { escolhas: [{ perna: 0, noite: 1, codigoIbge: b.codigoIbge }] },
       });
 
@@ -653,7 +662,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       viagem.estado.ofertas = [];
       const { token } = await comCasa(JOINVILLE);
 
-      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], viagemDeCarro: {} });
+      const r = await gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], viagemDeCarro: {} });
 
       assert.equal(r.status, 200, JSON.stringify(r.corpo));
       const proposta = (r.corpo.viagemDeCarro.pernas[0].trechos as TrechoComProposta[])[0].pernoite?.proximaOpcao;
@@ -661,7 +670,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       assert.equal(proposta?.destino, true);
 
       const aceita = await gerar(token, {
-        etapas: [{ cidade: "Brasília, DF", dias: 1 }],
+        etapas: [{ cidade: "Brasília, DF", dias: 4 }],
         viagemDeCarro: { escolhas: [{ perna: 0, noite: 1, codigoIbge: BRASILIA.codigoIbge }] },
       });
 
@@ -692,7 +701,7 @@ describe("viagem de carro no gerador de roteiro", () => {
     await criarPonto({ nome: "Parque de Joinville", categoria: "Natureza", cidade: "Joinville", latitude: saida.latitude, longitude: saida.longitude });
     const { token } = await comCasa(JOINVILLE);
     const comInteresses = (interesses: string[]) =>
-      gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 1 }], interesses, viagemDeCarro: {} });
+      gerar(token, { etapas: [{ cidade: "Brasília, DF", dias: 4 }], interesses, viagemDeCarro: {} });
     const ids = (r: Awaited<ReturnType<typeof gerar>>, i: number) =>
       (r.corpo.viagemDeCarro.pernas[0].trechos[i].sugestoes as { id: number }[]).map((s) => s.id);
 

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { montarAgenda, type TrechoParaAgenda } from "./viagemDeCarro";
+import { encaixarNoTotal, montarAgenda, type TrechoParaAgenda } from "./viagemDeCarro";
 
 const t = (km: number, segundos: number, noite: number | null): TrechoParaAgenda => ({ km, segundos, noite });
 
@@ -119,5 +119,60 @@ describe("montarAgenda", () => {
     assert.equal(r.etapas[1].primeiroDia, 4);
     assert.equal(r.etapas[1].chegada?.dia, 4);
     assert.equal(r.totalDeDias, 5);
+  });
+});
+
+
+describe("encaixarNoTotal", () => {
+  it("10 dias com 2 de estrada: 8 na cidade e o total fecha em 10", () => {
+    // 2 noites de estrada + chegada longa (dia só de estrada): 3 dias de estrada.
+    const perna = { trechos: [t(500, 22000, 1), t(500, 22000, 2), t(507, 22200, null)], terminaEmCasa: false };
+    const r = encaixarNoTotal([perna], [10], 6);
+
+    assert.deepEqual(r.dias, [7]);
+    assert.equal(r.agenda.totalDeDias, 10);
+    assert.equal(r.agenda.etapas[0].primeiroDia, 4);
+  });
+
+  it("sem estrada os dias pedidos ficam como estão", () => {
+    const r = encaixarNoTotal([null], [10], 6);
+
+    assert.deepEqual(r.dias, [10]);
+    assert.equal(r.agenda.totalDeDias, 10);
+  });
+
+  it("chegada descontada do 1º dia não gasta um dia de estrada", () => {
+    const r = encaixarNoTotal([{ trechos: [t(180, 8100, null)], terminaEmCasa: false }], [4], 6);
+
+    assert.deepEqual(r.dias, [4]);
+    assert.equal(r.agenda.totalDeDias, 4);
+  });
+
+  it("com volta, a estrada de ida e a de volta saem do total", () => {
+    const ida = { trechos: [t(500, 22000, 1), t(120, 5400, null)], terminaEmCasa: false };
+    const volta = { trechos: [t(500, 22000, 1), t(120, 5400, null)], terminaEmCasa: true };
+    const r = encaixarNoTotal([ida, volta], [10], 6);
+
+    // 1 dia de estrada na ida (a chegada de 1,5 h é descontada do 1º dia) e 2 na volta.
+    assert.equal(r.agenda.totalDeDias, 10);
+    assert.deepEqual(r.dias, [7]);
+  });
+
+  it("várias cidades: tira o dia da cidade com mais dias", () => {
+    // A estrada entre as duas cidades ocupa 1 dia (a noite); a chegada é descontada do 1º dia da 2ª.
+    const perna = { trechos: [t(500, 22000, 1), t(150, 6750, null)], terminaEmCasa: false };
+    const r = encaixarNoTotal([null, perna], [5, 3], 6);
+
+    assert.deepEqual(r.dias, [4, 3]);
+    assert.equal(r.agenda.totalDeDias, 8);
+    assert.equal(r.agenda.etapas[1].primeiroDia, 6);
+  });
+
+  it("nunca deixa uma cidade com menos de 1 dia: se não cabe, o total passa do pedido", () => {
+    const perna = { trechos: [t(500, 22000, 1), t(500, 22000, 2), t(507, 22200, null)], terminaEmCasa: false };
+    const r = encaixarNoTotal([perna], [2], 6);
+
+    assert.deepEqual(r.dias, [1]);
+    assert.equal(r.agenda.totalDeDias, 4);
   });
 });
