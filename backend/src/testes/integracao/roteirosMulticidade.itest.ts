@@ -153,7 +153,7 @@ describe("roteiro como caderno de viagem: atividades, pernoites e várias cidade
 
     const invalido = await api("POST", "/roteiros/gerar", {
       token: dono.token,
-      json: { etapas: [{ cidade: "Joinville", dias: 15 }] },
+      json: { etapas: [{ cidade: "Joinville", dias: 91 }] },
     });
     assert.equal(invalido.status, 400);
   });

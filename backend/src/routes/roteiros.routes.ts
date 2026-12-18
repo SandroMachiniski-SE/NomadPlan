@@ -77,7 +77,7 @@ const roteirosRouter = Router();
 const idSchema = z.coerce.number().int().positive();
 
 // Quantos dias um roteiro pode ter.
-const MAX_DIAS = 30;
+const MAX_DIAS = MAX_DIAS_GERADOS;
 const diaSchema = z.coerce.number().int().min(1).max(MAX_DIAS);
 // A pernoite fecha o dia, qualquer que seja a ordem gravada.
 const ORDEM_DAS_PARADAS = [{ dia: "asc" }, { pernoite: "asc" }, { ordem: "asc" }] as const;

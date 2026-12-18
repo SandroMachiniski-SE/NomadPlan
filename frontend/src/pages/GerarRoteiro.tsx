@@ -34,7 +34,7 @@ import {
 } from "../utils/viagem";
 import { instanteEmBrasilia } from "../utils/fuso";
 import { formatarDistancia, formatarDuracao, formatarHora, formatarMoeda } from "../utils/formatar";
-import { corDoDia } from "../utils/roteiro";
+import { corDoDia, MAX_DIAS } from "../utils/roteiro";
 
 // Uma parte da viagem: a cidade e quantos dias ficar nela ("Joinville, 2 dias"). O código IBGE
 // vem quando a cidade foi escolhida na busca (a viagem de carro precisa do município certo).
@@ -45,7 +45,6 @@ interface Etapa {
 }
 
 const MAX_ETAPAS = 6;
-const MAX_DIAS_GERADOS = 14;
 
 function GerarRoteiro() {
   const { usuario } = useAuth();
@@ -203,8 +202,8 @@ function GerarRoteiro() {
       return;
     }
 
-    if (totalDias > MAX_DIAS_GERADOS) {
-      setErro(`O roteiro gerado tem no máximo ${MAX_DIAS_GERADOS} dias.`);
+    if (totalDias > MAX_DIAS) {
+      setErro(`O roteiro gerado tem no máximo ${MAX_DIAS} dias.`);
       return;
     }
 
@@ -375,7 +374,7 @@ function GerarRoteiro() {
                   <input
                     type="number"
                     min={1}
-                    max={MAX_DIAS_GERADOS}
+                    max={MAX_DIAS}
                     value={etapa.dias}
                     onChange={(e) => atualizarEtapa(indice, { dias: Math.max(1, Number(e.target.value) || 1) })}
                   />
@@ -419,6 +418,7 @@ function GerarRoteiro() {
             </button>
             <span className="field__hint">
               {totalDias} {totalDias === 1 ? "dia" : "dias"} no total
+              {viagem.ativa && ", contando os dias de estrada"}
               {cidadesDisponiveis.length > 0 &&
                 ` · com pontos cadastrados: ${cidadesDisponiveis.map((c) => c.cidade).join(", ")}`}
               .
