@@ -269,6 +269,8 @@ function PontoDetalhes() {
   // O selo é coisa de dono (negócio ou gestão pública). Quem cadastrou um lugar da comunidade, como
   // um mirante, não pede selo e sugere correções como qualquer pessoa.
   const ehDonoDoLugar = ehResponsavel && (usuario?.tipoConta === "NEGOCIO" || usuario?.tipoConta === "GESTOR");
+  // O administrador corrige dados e envia a imagem de qualquer ponto, em qualquer status.
+  const ehAdmin = usuario?.tipoConta === "ADMIN";
   const podeSugerir = Boolean(autenticado && !ehDonoDoLugar && ponto?.status === "PUBLICADO");
 
   /** Leva até o cartão "Adicionar a um roteiro" e já deixa a lista de roteiros em foco. */
@@ -557,6 +559,13 @@ function PontoDetalhes() {
                     </p>
                   ) : null}
                 </section>
+              )}
+
+              {ehAdmin && (
+                <Link to={`/pontos/${ponto.id}/editar`} className="btn btn--outline btn--block">
+                  <Icone nome="editar" />
+                  Editar ponto e imagem
+                </Link>
               )}
 
               {ehDonoDoLugar && ponto.status === "PUBLICADO" && !ponto.seloVerificado && (

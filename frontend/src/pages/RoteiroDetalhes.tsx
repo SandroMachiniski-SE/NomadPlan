@@ -152,10 +152,14 @@ function RoteiroDetalhes() {
 
   // A lista só é pedida depois que a pessoa para de digitar (cada letra não vira uma consulta).
   useEffect(() => {
+    // Antes de a cidade inicial ser preenchida o campo está vazio: um temporizador aqui poderia vencer
+    // depois dela e pedir a lista sem cidade.
+    if (!buscaPronta) return;
+
     const espera = window.setTimeout(() => setCidadeConsultada(cidadeDaBusca.trim()), 400);
 
     return () => window.clearTimeout(espera);
-  }, [cidadeDaBusca]);
+  }, [cidadeDaBusca, buscaPronta]);
 
   const categoriaDaBusca = tipoNovaParada === "pernoite" ? "Hospedagem" : null;
 
