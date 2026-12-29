@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { cadastrar, emailUnico } from "../suporte/ajudantes";
+import { cadastrar, emailUnico, escolherPonto } from "../suporte/ajudantes";
 
 const MUSEU = "Museu Nacional da Imigração E2E";
 const PARQUE = "Parque da Cidade E2E";
@@ -19,7 +19,7 @@ async function criarRoteiro(page: Page, nome: string) {
   await expect(page).toHaveURL(/\/roteiros\/\d+$/);
   const endereco = page.url();
 
-  await page.getByLabel("Ponto turístico *").selectOption({ label: `${MUSEU} - Joinville` });
+  await escolherPonto(page, `${MUSEU} - Joinville`);
   await page.getByRole("button", { name: "Adicionar ponto" }).click();
   await expect(page.locator(".parada__card", { hasText: MUSEU })).toBeVisible();
 
@@ -56,7 +56,7 @@ test.describe("roteiro colaborativo", () => {
     await expect(edu.pagina.locator(".parada__card", { hasText: MUSEU })).toBeVisible();
 
     // Editor edita: adiciona uma parada e anota o custo.
-    await edu.pagina.getByLabel("Ponto turístico *").selectOption({ label: `${PARQUE} - Joinville` });
+    await escolherPonto(edu.pagina, `${PARQUE} - Joinville`);
     await edu.pagina.getByRole("button", { name: "Adicionar ponto" }).click();
     await expect(edu.pagina.locator(".parada__card", { hasText: PARQUE })).toBeVisible();
 
@@ -192,7 +192,7 @@ test.describe("roteiro colaborativo", () => {
     await convidar(page, hugo.email, "Editor");
     await aceitarPrimeiroConvite(hugo.pagina);
 
-    await hugo.pagina.getByLabel("Ponto turístico *").selectOption({ label: `${PARQUE} - Joinville` });
+    await escolherPonto(hugo.pagina, `${PARQUE} - Joinville`);
     await hugo.pagina.getByRole("button", { name: "Adicionar ponto" }).click();
     await expect(hugo.pagina.locator(".parada__card", { hasText: PARQUE })).toBeVisible();
 

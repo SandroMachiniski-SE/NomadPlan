@@ -90,6 +90,7 @@ const consultasDePontos = () =>
   chamadas.get.mock.calls.filter(([url]) => url === "/pontos").map(([, config]) => config.params as Record<string, unknown>);
 const campoCidade = () => screen.getByPlaceholderText("Todas as cidades") as HTMLInputElement;
 const aguardarFormulario = () => screen.findByRole("heading", { name: "Adicionar ao roteiro" });
+const abrirLista = () => fireEvent.focus(screen.getByRole("combobox", { name: "Ponto turístico *" }));
 
 describe("RoteiroDetalhes: pontos da cidade e dos arredores", () => {
   beforeEach(() => {
@@ -106,6 +107,7 @@ describe("RoteiroDetalhes: pontos da cidade e dos arredores", () => {
     expect(campoCidade().value).toBe("Ouro Preto");
     // Só uma consulta: a da cidade já preenchida (nada de pedir "tudo" antes).
     expect(consultasDePontos()).toEqual([{ limite: 100, cidade: "Ouro Preto", arredoresKm: 30 }]);
+    abrirLista();
     expect(screen.getByRole("option", { name: "Basílica - Mariana" })).toBeTruthy();
   });
 
@@ -132,6 +134,7 @@ describe("RoteiroDetalhes: pontos da cidade e dos arredores", () => {
 
     await waitFor(() => expect(consultasDePontos()).toHaveLength(2), { timeout: 2000 });
     expect(consultasDePontos()[1]).toEqual({ limite: 100, cidade: "Mariana", arredoresKm: 30 });
+    abrirLista();
     expect(await screen.findByRole("option", { name: "Ponto de Mariana - Mariana" })).toBeTruthy();
   });
 
@@ -179,6 +182,7 @@ describe("RoteiroDetalhes: pontos da cidade e dos arredores", () => {
     await waitFor(() => expect(consultasDePontos()).toHaveLength(1));
 
     fireEvent.change(campoCidade(), { target: { value: "Mariana" } });
+    abrirLista();
     expect(await screen.findByRole("option", { name: "Basílica - Mariana" }, { timeout: 2000 })).toBeTruthy();
 
     responderAntiga({ data: { dados: [ponto(1, "Casa dos Contos", "Ouro Preto")] } });
@@ -196,6 +200,7 @@ describe("RoteiroDetalhes: pontos da cidade e dos arredores", () => {
     await aguardarFormulario();
 
     await waitFor(() => expect(consultasDePontos()).toHaveLength(1));
-    expect(screen.getByRole("option", { name: "Selecione um ponto" })).toBeTruthy();
+    abrirLista();
+    expect(screen.getByText("Nenhum ponto para mostrar.")).toBeTruthy();
   });
 });

@@ -50,3 +50,9 @@ export async function cadastrar(
 
   return email;
 }
+
+/** Escolhe um ponto na lista do campo "Ponto turístico" (rótulo "Nome - Cidade"). */
+export async function escolherPonto(page: Page, rotulo: string) {
+  await page.getByRole("combobox", { name: "Ponto turístico *" }).click();
+  await page.getByRole("option", { name: rotulo, exact: true }).click();
+}
