@@ -1,21 +1,37 @@
-// O NomadPlan é do Brasil: horários de funcionamento, o início do passeio e o dia das métricas
+// O NomadPlan nasceu no Brasil: horários de funcionamento, o início do passeio e o dia das métricas
 // valem no horário de Brasília, seja qual for o fuso do servidor (o contêiner da VPS roda em UTC,
 // e com o relógio dele um museu que abre às 13h parecia aberto às 12:14).
+//
+// Nos outros países, "aberto agora" usa o fuso da cidade (municipio.fuso). Já o roteiro gerado é um
+// plano no relógio de quem está lá: "9h" quer dizer 9h na cidade visitada. As contas usam o relógio de
+// Brasília do começo ao fim (entrada, horários de funcionamento e tela), então o número não muda.
 
 export const FUSO_PADRAO = "America/Sao_Paulo";
 
 const DIAS_DA_SEMANA = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const formatador = new Intl.DateTimeFormat("en-US", {
-  timeZone: FUSO_PADRAO,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+// Criar um formatador custa caro: um por fuso, na primeira vez.
+const formatadores = new Map<string, Intl.DateTimeFormat>();
+
+function formatadorDe(fuso: string): Intl.DateTimeFormat {
+  let formatador = formatadores.get(fuso);
+
+  if (!formatador) {
+    formatador = new Intl.DateTimeFormat("en-US", {
+      timeZone: fuso,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    formatadores.set(fuso, formatador);
+  }
+
+  return formatador;
+}
 
 export interface HoraLocal {
   ano: number;
@@ -28,9 +44,9 @@ export interface HoraLocal {
   minuto: number;
 }
 
-/** Data e hora que o relógio de Brasília marca no instante dado. */
-export function horaLocal(data: Date): HoraLocal {
-  const partes = Object.fromEntries(formatador.formatToParts(data).map((p) => [p.type, p.value]));
+/** Data e hora que o relógio do lugar (Brasília, sem outro fuso) marca no instante dado. */
+export function horaLocal(data: Date, fuso: string = FUSO_PADRAO): HoraLocal {
+  const partes = Object.fromEntries(formatadorDe(fuso).formatToParts(data).map((p) => [p.type, p.value]));
 
   return {
     ano: Number(partes.year),

@@ -7,7 +7,9 @@ import prisma from "./prisma";
 
 // O texto já chega com os espaços reduzidos a um só, por isso basta um espaço opcional.
 const SUFIXO_PAIS = / ?[,\-/–] ?brasil$/;
-const SUFIXO_UF = /(?: ?[,\-/–] ?| ?\( ?| )(?:[a-z]{2}|santa catarina) ?\)?$/;
+// Só as siglas dos estados: "Santa Fe" (Argentina) e "Pedro II" também terminam em duas letras.
+const SUFIXO_UF =
+  /(?: ?[,\-/–] ?| ?\( ?| )(?:a[clmp]|ba|ce|df|es|go|m[agst]|p[abeir]|r[jnors]|s[cep]|to|santa catarina) ?\)?$/;
 
 export function normalizarCidade(texto: string): string {
   const simples = texto

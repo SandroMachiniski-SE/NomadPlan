@@ -6,10 +6,18 @@ import { cidadesComPontos, normalizarCidade } from "../lib/cidades";
 import { buscarCidadesNoBrasil, ErroGeocodificacao, localizarEndereco, UFS, type CidadeEncontrada } from "../lib/geocodificacao";
 import { buscarMunicipiosPorNome, municipioMaisProximo, procurarMunicipio, separarUf } from "../lib/municipios";
 import {
+  buscarCidadesDoPais,
+  cidadeDeFora,
+  contarLugaresDaCidadeDeFora,
+  SIGLAS_DOS_PAISES,
+} from "../lib/cidadesDeFora";
+import {
   consultarPreparo,
+  consultarPreparoDeFora,
   PONTOS_PARA_CIDADE_PRONTA,
   pontosDaCidade,
   prepararCidade,
+  prepararCidadeDeFora,
   type PreparoDeCidade,
 } from "../lib/cidadesSobDemanda";
 
@@ -19,6 +27,7 @@ const NOME_DE_CIDADE = /^[\p{L}0-9 .'’-]+$/u;
 
 const buscaSchema = z.object({
   q: z.string().trim().min(2, "Digite ao menos 2 letras.").max(80),
+  pais: z.enum(SIGLAS_DOS_PAISES, { message: "Escolha um país da América do Sul." }).default("BR"),
 });
 
 const prepararSchema = z.object({
@@ -29,6 +38,9 @@ const prepararSchema = z.object({
   latitude: z.coerce.number().min(-34).max(6),
   longitude: z.coerce.number().min(-74).max(-28),
 });
+
+// Cidade de outro país: o código basta (nome e centro vêm do nosso banco).
+const cidadeDeForaSchema = z.object({ codigoIbge: z.coerce.number().int().positive().max(2_147_483_647) });
 
 const pertoSchema = z.object({
   latitude: z.number().min(-90).max(90),
@@ -54,7 +66,7 @@ function resumoDoPreparo(preparo: PreparoDeCidade | undefined) {
     : null;
 }
 
-// Busca municípios brasileiros pelo nome. Cada resultado diz se a cidade já tem dados
+// Busca cidades pelo nome, num país da América do Sul (Brasil, se não vier outro). Cada resultado diz se a cidade já tem dados
 // ("disponivel") ou se precisa ser preparada antes (POST /cidades/preparar).
 cidadesRouter.get("/buscar", limiteBuscaCidade, async (req: Request, res: Response) => {
   try {
@@ -64,7 +76,27 @@ cidadesRouter.get("/buscar", limiteBuscaCidade, async (req: Request, res: Respon
       return res.status(400).json({ erro: consulta.error.issues[0]?.message ?? "Busca inválida." });
     }
 
-    const texto = consulta.data.q;
+    const { q: texto, pais } = consulta.data;
+
+    if (pais !== "BR") {
+      const deFora = await buscarCidadesDoPais(pais, texto);
+      const dados = await Promise.all(
+        deFora.map(async ({ fuso: _fuso, populacao: _populacao, ...cidade }) => {
+          const pontos = await contarLugaresDaCidadeDeFora({ ...cidade, fuso: _fuso, populacao: _populacao });
+
+          return {
+            ...cidade,
+            uf: null,
+            pontos,
+            disponivel: pontos >= PONTOS_PARA_CIDADE_PRONTA,
+            preparo: resumoDoPreparo(consultarPreparoDeFora(cidade.codigoIbge)),
+          };
+        }),
+      );
+
+      return res.json({ dados, semServidorDeMapas: false });
+    }
+
     const alvo = normalizarCidade(texto);
     let encontradas: (CidadeEncontrada & { codigoIbge?: number })[] = [];
     let semServidorDeMapas = false;
@@ -85,6 +117,7 @@ cidadesRouter.get("/buscar", limiteBuscaCidade, async (req: Request, res: Respon
 
         return {
           ...c,
+          pais: "BR",
           codigoIbge,
           pontos,
           disponivel: pontos >= PONTOS_PARA_CIDADE_PRONTA,
@@ -99,6 +132,7 @@ cidadesRouter.get("/buscar", limiteBuscaCidade, async (req: Request, res: Respon
       .filter((c) => normalizarCidade(c.cidade).includes(alvo) && !jaListadas.has(normalizarCidade(c.cidade)))
       .map((c) => ({
         cidade: c.cidade,
+        pais: "BR",
         uf: null,
         latitude: null,
         longitude: null,
@@ -197,14 +231,17 @@ cidadesRouter.get("/endereco", autenticar, limiteBuscaCidade, async (req: Reques
 // Pede a preparação de uma cidade nova: baixa os lugares do OpenStreetMap em segundo plano.
 cidadesRouter.post("/preparar", autenticar, limitePrepararCidade, async (req: Request, res: Response) => {
   try {
+    const porCodigo = cidadeDeForaSchema.safeParse(req.body);
+    const deFora = porCodigo.success ? await cidadeDeFora(porCodigo.data.codigoIbge) : null;
     const pedido = prepararSchema.safeParse(req.body);
 
-    if (!pedido.success) {
+    if (!deFora && !pedido.success) {
       return res.status(400).json({ erro: "Cidade inválida. Escolha uma das opções da busca." });
     }
 
-    const { cidade, uf, latitude, longitude } = pedido.data;
-    const resultado = await prepararCidade(cidade, uf, latitude, longitude, req.usuario!.id);
+    const resultado = deFora
+      ? await prepararCidadeDeFora(deFora, req.usuario!.id)
+      : await prepararCidade(pedido.data!.cidade, pedido.data!.uf, pedido.data!.latitude, pedido.data!.longitude, req.usuario!.id);
 
     if (resultado.situacao === "ocupado") {
       return res.status(429).json({
@@ -226,13 +263,16 @@ cidadesRouter.post("/preparar", autenticar, limitePrepararCidade, async (req: Re
 
 // Acompanhamento do preparo (a tela consulta de poucos em poucos segundos).
 cidadesRouter.get("/preparar", async (req: Request, res: Response) => {
+  const porCodigo = cidadeDeForaSchema.safeParse(req.query);
   const consulta = consultaSchema.safeParse(req.query);
 
-  if (!consulta.success) {
+  if (!porCodigo.success && !consulta.success) {
     return res.status(400).json({ erro: "Informe a cidade e a UF." });
   }
 
-  const preparo = consultarPreparo(consulta.data.cidade, consulta.data.uf);
+  const preparo = porCodigo.success
+    ? consultarPreparoDeFora(porCodigo.data.codigoIbge)
+    : consultarPreparo(consulta.data!.cidade, consulta.data!.uf);
 
   if (!preparo) {
     return res.status(404).json({ erro: "Esta cidade não está sendo preparada." });

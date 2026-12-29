@@ -1,9 +1,10 @@
 import { Prisma } from "@prisma/client";
 import prisma from "./prisma";
-import { baixarDadosDaCidade } from "./baixarCidade";
+import { baixarDadosDaCidade, baixarLugaresEmVolta } from "./baixarCidade";
 import { importarPontosOsm } from "./importacaoOsm";
 import { registrarAuditoria } from "./auditoria";
 import { normalizarCidade, variantesDaCidade } from "./cidades";
+import { contarLugaresDaCidadeDeFora, raioDaCidadeKm, type CidadeDeFora } from "./cidadesDeFora";
 
 // Preparação de uma cidade que ainda não tem dados: baixa os lugares do OpenStreetMap e
 // grava no banco, em segundo plano. A pessoa acompanha pelo estado (consultarPreparo).
@@ -14,7 +15,9 @@ export type EstadoDoPreparo = "preparando" | "pronta" | "erro";
 
 export interface PreparoDeCidade {
   cidade: string;
-  uf: string;
+  /** Nula nas cidades de outros países, que trazem `deFora`. */
+  uf: string | null;
+  deFora?: CidadeDeFora;
   estado: EstadoDoPreparo;
   etapa: string;
   /** Lugares encontrados no OpenStreetMap (só quando pronta). */
@@ -36,6 +39,9 @@ function chaveDe(cidade: string, uf: string): string {
   return `${normalizarCidade(cidade)}|${uf.toUpperCase()}`;
 }
 
+const chaveDeFora = (codigo: number) => `codigo|${codigo}`;
+const rotuloDe = (preparo: PreparoDeCidade) => `${preparo.cidade}/${preparo.deFora?.pais ?? preparo.uf}`;
+
 function limparAntigos(): void {
   const limite = Date.now() - GUARDAR_RESULTADO_POR_MS;
 
@@ -50,6 +56,12 @@ export function consultarPreparo(cidade: string, uf: string): PreparoDeCidade | 
   limparAntigos();
 
   return preparos.get(chaveDe(cidade, uf));
+}
+
+export function consultarPreparoDeFora(codigo: number): PreparoDeCidade | undefined {
+  limparAntigos();
+
+  return preparos.get(chaveDeFora(codigo));
 }
 
 /**
@@ -111,21 +123,35 @@ export async function baixarEImportarCidade(
   return { pontosNoArquivo: baixada.dados.pontos.length, resumo: await importarPontosOsm(baixada.dados.pontos) };
 }
 
+async function baixarEImportarCidadeDeFora(cidade: CidadeDeFora, aoGravar?: () => void) {
+  const pontos = await baixarLugaresEmVolta(cidade, raioDaCidadeKm(cidade));
+
+  if (pontos.length === 0) return null;
+
+  aoGravar?.();
+
+  return { pontosNoArquivo: pontos.length, resumo: await importarPontosOsm(pontos, new Date(), cidade.codigoIbge) };
+}
+
 /** Baixa e grava; com o servidor de mapas ocupado, tenta de novo sozinho depois de uma pausa. */
 async function baixarComNovasTentativas(preparo: PreparoDeCidade) {
   for (let tentativa = 1; ; tentativa += 1) {
     try {
       preparo.etapa = "Baixando os lugares do OpenStreetMap (pode levar até 1 minuto)...";
 
-      return await baixarEImportarCidade(preparo.cidade, preparo.uf, () => {
+      const aoGravar = () => {
         preparo.etapa = "Gravando os lugares no banco...";
-      });
+      };
+
+      return preparo.deFora
+        ? await baixarEImportarCidadeDeFora(preparo.deFora, aoGravar)
+        : await baixarEImportarCidade(preparo.cidade, preparo.uf!, aoGravar);
     } catch (erro) {
       if (!ehFalhaPassageira(erro) || tentativa >= TENTATIVAS_DO_PREPARO) throw erro;
 
       const pausa = pausaDaNovaTentativaMs();
 
-      console.error(`Preparo de ${preparo.cidade}/${preparo.uf}, tentativa ${tentativa}:`, erro instanceof Error ? erro.message : erro);
+      console.error(`Preparo de ${rotuloDe(preparo)}, tentativa ${tentativa}:`, erro instanceof Error ? erro.message : erro);
       preparo.etapa =
         `O servidor de mapas está ocupado; tentando de novo em ${Math.max(1, Math.round(pausa / 60_000))} min ` +
         `(tentativa ${tentativa + 1} de ${TENTATIVAS_DO_PREPARO})...`;
@@ -140,7 +166,7 @@ async function executar(preparo: PreparoDeCidade, idUsuario: number): Promise<vo
 
     if (!importada) {
       preparo.estado = "erro";
-      preparo.erro = `O OpenStreetMap não tem lugares cadastrados para ${preparo.cidade}/${preparo.uf}.`;
+      preparo.erro = `O OpenStreetMap não tem lugares cadastrados para ${rotuloDe(preparo)}.`;
 
       return;
     }
@@ -149,14 +175,14 @@ async function executar(preparo: PreparoDeCidade, idUsuario: number): Promise<vo
       idUsuario,
       acao: "preparar_cidade",
       entidade: "ponto_turistico",
-      detalhes: { cidade: preparo.cidade, uf: preparo.uf, pontosNoArquivo: importada.pontosNoArquivo, ...importada.resumo },
+      detalhes: { cidade: preparo.cidade, uf: preparo.uf, pais: preparo.deFora?.pais ?? "BR", pontosNoArquivo: importada.pontosNoArquivo, ...importada.resumo },
     });
 
     preparo.pontos = importada.pontosNoArquivo;
     preparo.estado = "pronta";
     preparo.etapa = "Pronta.";
   } catch (erro) {
-    console.error(`Erro ao preparar ${preparo.cidade}/${preparo.uf}:`, erro);
+    console.error(`Erro ao preparar ${rotuloDe(preparo)}:`, erro);
 
     preparo.estado = "erro";
     preparo.erro = mensagemDoErro(erro);
@@ -183,15 +209,30 @@ export async function prepararCidade(
   /** Quem acabou de contar os pontos da cidade passa o número, para não contar de novo. */
   jaContados?: number,
 ): Promise<ResultadoDoPedido> {
-  limparAntigos();
-
   const existentes = jaContados ?? (await pontosDaCidade(cidade, latitude, longitude));
+
+  return pedirPreparo(chaveDe(cidade, uf), { cidade, uf: uf.toUpperCase() }, existentes, idUsuario);
+}
+
+/** O mesmo, para uma cidade de outro país. */
+export async function prepararCidadeDeFora(cidade: CidadeDeFora, idUsuario: number, jaContados?: number): Promise<ResultadoDoPedido> {
+  const existentes = jaContados ?? (await contarLugaresDaCidadeDeFora(cidade));
+
+  return pedirPreparo(chaveDeFora(cidade.codigoIbge), { cidade: cidade.cidade, uf: null, deFora: cidade }, existentes, idUsuario);
+}
+
+function pedirPreparo(
+  chave: string,
+  dados: Pick<PreparoDeCidade, "cidade" | "uf" | "deFora">,
+  existentes: number,
+  idUsuario: number,
+): ResultadoDoPedido {
+  limparAntigos();
 
   if (existentes >= PONTOS_PARA_CIDADE_PRONTA) {
     return { situacao: "pronta", pontos: existentes };
   }
 
-  const chave = chaveDe(cidade, uf);
   const atual = preparos.get(chave);
 
   if (atual?.estado === "preparando") {
@@ -204,13 +245,7 @@ export async function prepararCidade(
     return { situacao: "ocupado" };
   }
 
-  const preparo: PreparoDeCidade = {
-    cidade,
-    uf: uf.toUpperCase(),
-    estado: "preparando",
-    etapa: "Na fila...",
-    iniciadoEm: Date.now(),
-  };
+  const preparo: PreparoDeCidade = { ...dados, estado: "preparando", etapa: "Na fila...", iniciadoEm: Date.now() };
 
   preparos.set(chave, preparo);
   void executar(preparo, idUsuario);

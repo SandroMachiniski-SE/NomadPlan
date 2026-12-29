@@ -12,6 +12,7 @@ import { registrarVersaoPonto } from "../lib/versionamento";
 import { conteudoSuspeito } from "../lib/moderacaoTexto";
 import { ehUsuarioConfiavel, incrementarReputacao, PONTOS_REPUTACAO } from "../lib/reputacao";
 import { limiteCadastroPontos, limiteContribuicao, limiteGoogle } from "../middleware/rateLimit";
+import { SIGLAS_DOS_PAISES } from "../lib/cidadesDeFora";
 import { chaveGoogle, detalhesDoGoogle, idGoogleDoPonto } from "../lib/googlePlaces";
 import { analisarCsv, linhasParaObjetos, objetosParaCsv } from "../lib/csv";
 import { ErroGeoJson, linhasDeGeoJson, type LinhaImportacao } from "../lib/geojson";
@@ -232,6 +233,8 @@ function camposObrigatoriosFaltantes(ponto: {
 const buscaSchema = z
   .object({
     cidade: z.string().trim().min(1).optional(),
+    codigoCidade: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+    pais: z.enum(SIGLAS_DOS_PAISES).optional(),
     categoria: z.string().trim().min(1).optional(),
     busca: z.string().trim().min(1).optional(),
     acessibilidade: z.string().trim().min(1).optional(),

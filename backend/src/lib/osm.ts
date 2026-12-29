@@ -430,14 +430,21 @@ export function diferenciarNomesRepetidos(pontos: PontoOsm[], minimoDeRepeticoes
   });
 }
 
+/** Uma linha por chave do OpenStreetMap com os tipos de lugar do inventário, dentro do lugar informado. */
+function filtrosDosLugares(onde: string, chaves: string[] = ORDEM_DAS_CHAVES): string {
+  return chaves
+    .map((chave) => {
+      const valores = Object.keys(CLASSIFICACAO[chave]).concat(chave === "tourism" ? ["attraction"] : []);
+
+      return `nwr["${chave}"~"^(${valores.join("|")})$"]["name"]${onde};`;
+    })
+    .join("\n  ");
+}
+
 /** Consulta da Overpass API com todos os tipos de lugar que o inventário usa. */
 export function consultaOverpass(cidade: string, uf: string): string {
   const nome = cidade.replace(/["\\]/g, "");
-  const filtros = ORDEM_DAS_CHAVES.map((chave) => {
-    const valores = Object.keys(CLASSIFICACAO[chave]).concat(chave === "tourism" ? ["attraction"] : []);
-
-    return `nwr["${chave}"~"^(${valores.join("|")})$"]["name"](area.cidade);`;
-  }).join("\n  ");
+  const filtros = filtrosDosLugares("(area.cidade)");
 
   // O Distrito Federal não tem município dentro dele no OpenStreetMap: o próprio DF é Brasília.
   const areaDaCidade =
@@ -451,6 +458,44 @@ map_to_area->.cidade;`;
 ${areaDaCidade}
 (
   ${filtros}
+);
+out center tags;`;
+}
+
+// Passeios que valem sair da cidade; restaurantes, hotéis e lojas, só os de perto.
+const CHAVES_DE_PASSEIO = ["tourism", "historic", "leisure", "natural", "waterway"];
+/** Até onde vão os passeios conhecidos (os que têm página no Wikidata) em volta da cidade. */
+export const RAIO_DOS_PASSEIOS_KM = 30;
+
+function retangulo(latitude: number, longitude: number, raioKm: number): string {
+  const dLat = raioKm / 111.32;
+  const dLon = dLat / Math.cos((latitude * Math.PI) / 180);
+
+  return `(${[latitude - dLat, longitude - dLon, latitude + dLat, longitude + dLon].map((g) => g.toFixed(5)).join(",")})`;
+}
+
+/**
+ * Consulta dos lugares em volta de uma cidade de outro país. Fora do Brasil o nível administrativo do
+ * município muda de país para país (Argentina 5 ou 7, Bolívia 8), então vale a distância do centro.
+ * O filtro pelo país evita trazer Foz do Iguaçu junto com Ciudad del Este.
+ */
+export function consultaOverpassEmVolta(
+  cidade: { pais: string; latitude: number; longitude: number },
+  raioKm: number,
+): string {
+  // A Guiana Francesa é parte da França: no OpenStreetMap ela pode vir só com o código de região francesa.
+  const areaDoPais =
+    cidade.pais === "GF"
+      ? `(area["ISO3166-1"="GF"];area["ISO3166-2"="FR-973"];)->.pais;`
+      : `area["ISO3166-1"="${cidade.pais}"]->.pais;`;
+  const perto = retangulo(cidade.latitude, cidade.longitude, raioKm);
+  const arredores = retangulo(cidade.latitude, cidade.longitude, Math.max(raioKm, RAIO_DOS_PASSEIOS_KM));
+
+  return `[out:json][timeout:180];
+${areaDoPais}
+(
+  ${filtrosDosLugares(`${perto}(area.pais)`)}
+  ${filtrosDosLugares(`["wikidata"]["tourism"!~"^(hotel|hostel|guest_house|camp_site)$"]${arredores}(area.pais)`, CHAVES_DE_PASSEIO)}
 );
 out center tags;`;
 }

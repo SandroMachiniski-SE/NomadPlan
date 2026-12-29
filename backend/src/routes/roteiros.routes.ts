@@ -24,6 +24,8 @@ import {
 } from "../lib/viagemDeCarro";
 import { ErroRota, SemEstrada } from "../lib/rotas";
 import { procurarMunicipio, type Municipio } from "../lib/municipios";
+import { CONFERIDO_EM, documentoExiste, documentosDaViagem } from "../lib/documentosDeViagem";
+import { cidadeDeFora, type CidadeDeFora } from "../lib/cidadesDeFora";
 import {
   conferirHoteis,
   conferirNoites,
@@ -102,7 +104,28 @@ const pontoResumoSelecao = {
   horarioFuncionamento: true,
   imagemUrl: true,
   seloVerificado: true,
+  municipio: { select: { pais: true } },
 } as const;
+
+/**
+ * Põe o país em cada parada. Uma atividade livre não tem cidade: vale o país da parada anterior (ou,
+ * no começo do roteiro, o da primeira parada com cidade).
+ */
+function comPais<P extends { municipio: { pais: string } | null }, T extends { ponto: P | null }>(itensEmOrdem: T[]) {
+  let atual = itensEmOrdem.find((item) => item.ponto)?.ponto?.municipio?.pais ?? "BR";
+
+  return itensEmOrdem.map((item) => {
+    if (!item.ponto) return { ...item, ponto: null, pais: atual };
+
+    const { municipio, ...ponto } = item.ponto;
+    atual = municipio?.pais ?? "BR";
+
+    return { ...item, ponto, pais: atual };
+  });
+}
+
+/** Países por onde o roteiro passa, na ordem da viagem. */
+const paisesDosItens = (itens: { pais: string }[]) => [...new Set(itens.map((item) => item.pais))];
 
 // Rota pública: precisa ficar registrada ANTES do `roteirosRouter.use(autenticar)"
 // abaixo, já que esse middleware se aplica a toda rota definida depois dele.
@@ -159,10 +182,12 @@ roteirosRouter.get("/publico/:slug", async (req: Request, res: Response) => {
       ...dados
     } = roteiro;
     const trechos = trechosDoRoteiro(trechosEstrada, true);
+    const itens = comPais(roteiro.itens);
 
     return res.json({
       ...dados,
-      itens: comTrechos(roteiro.itens),
+      itens: comTrechos(itens),
+      paises: paisesDosItens(itens),
       cidades: cidadesDosItens(roteiro.itens),
       viagensEntreDias: viagensComEstrada(viagensEntreDias(roteiro.itens), trechos),
       viagemDeCarro: viagemDoRoteiro(roteiro, true),
@@ -498,9 +523,16 @@ roteirosRouter.post("/gerar", limiteViagemDeCarro, async (req: Request, res: Res
     } else {
       // Sem viagem de carro, a cidade digitada que é um município do IBGE (sem dúvida de UF) e ainda
       // não tem pontos também começa a ser preparada; com nome repetido, fica o aviso de sempre.
-      const municipios: Municipio[] = [];
+      const municipios: (Municipio | CidadeDeFora)[] = [];
 
-      for (const etapa of dados.etapas ?? (dados.cidade ? [{ cidade: dados.cidade }] : [])) {
+      for (const etapa of dados.etapas ?? (dados.cidade ? [{ cidade: dados.cidade, codigoIbge: undefined }] : [])) {
+        const deFora = etapa.codigoIbge ? await cidadeDeFora(etapa.codigoIbge) : null;
+
+        if (deFora) {
+          municipios.push(deFora);
+          continue;
+        }
+
         const achados = await procurarMunicipio(etapa.cidade);
 
         if (achados.length === 1) municipios.push(achados[0]);
@@ -571,6 +603,7 @@ roteirosRouter.get("/:id", async (req: Request, res: Response) => {
           },
         },
         checklist: { orderBy: [{ ordem: "asc" }, { id: "asc" }] },
+        documentosSeparados: { select: { codigo: true } },
         municipioDeOrigem: selecaoDaViagem.municipioDeOrigem,
         trechosEstrada: selecaoDaViagem.trechosEstrada,
       },
@@ -582,14 +615,19 @@ roteirosRouter.get("/:id", async (req: Request, res: Response) => {
       });
     }
 
-    const { horasPorDia: _horas, consumoKmPorLitro: _consumo, municipioDeOrigem: _origem, trechosEstrada, ...dados } = roteiro;
+    const { horasPorDia: _horas, consumoKmPorLitro: _consumo, municipioDeOrigem: _origem, trechosEstrada, documentosSeparados, ...dados } = roteiro;
     const trechos = trechosDoRoteiro(trechosEstrada);
+    const itens = comPais(roteiro.itens);
+    const paises = paisesDosItens(itens);
 
     return res.json({
       ...dados,
       meuPapel: res.locals.papelNoRoteiro as Papel,
       colaboradores: roteiro.colaboradores.map((c) => ({ idUsuario: c.idUsuario, nome: c.usuario.nome, papel: c.papel })),
-      itens: comTrechos(roteiro.itens),
+      itens: comTrechos(itens),
+      paises,
+      documentos: documentosDaViagem(paises, documentosSeparados.map((d) => d.codigo)),
+      documentosConferidosEm: CONFERIDO_EM,
       cidades: cidadesDosItens(roteiro.itens),
       viagensEntreDias: viagensComEstrada(viagensEntreDias(roteiro.itens), trechos),
       orcamento: resumirOrcamento(roteiro.itens, roteiro.orcamentoCentavos, trechosEstrada, roteiro.numeroPessoas),
@@ -1910,6 +1948,38 @@ roteirosRouter.post("/:id/versoes/:versaoId/restaurar", async (req: Request, res
     console.error("Erro ao restaurar versão do roteiro:", error);
 
     return res.status(500).json({ erro: "Erro interno ao restaurar versão do roteiro." });
+  }
+});
+
+// Documentos da viagem ao exterior: a lista vem pronta (documentosDeViagem.ts) e aqui se marca o que já
+// foi separado.
+roteirosRouter.put("/:id/documentos/:codigo", async (req: Request, res: Response) => {
+  try {
+    const id = idSchema.safeParse(req.params.id);
+    const codigo = String(req.params.codigo);
+    const dados = z.object({ feito: z.boolean() }).safeParse(req.body);
+
+    if (!id.success || !dados.success) {
+      return res.status(400).json({ erro: "Informe se o documento já foi separado." });
+    }
+
+    if (!documentoExiste(codigo)) {
+      return res.status(404).json({ erro: "Documento não encontrado." });
+    }
+
+    const chave = { idRoteiro: id.data, codigo };
+
+    if (dados.data.feito) {
+      await prisma.documentoSeparado.createMany({ data: [chave], skipDuplicates: true });
+    } else {
+      await prisma.documentoSeparado.deleteMany({ where: chave });
+    }
+
+    return res.json({ codigo, feito: dados.data.feito });
+  } catch (error) {
+    console.error("Erro ao marcar documento da viagem:", error);
+
+    return res.status(500).json({ erro: "Erro interno ao marcar o documento." });
   }
 });
 

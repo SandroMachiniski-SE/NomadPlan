@@ -4,7 +4,8 @@ import { distanciaMetros } from "./geo";
 import { estaAbertoNoHorario } from "./horarios";
 import { horaLocal, instanteLocal } from "./fuso";
 import { preferenciasAtendidas } from "./preferencias";
-import { cidadesComPontos, normalizarCidade, variantesDaCidade } from "./cidades";
+import { cidadesComPontos, normalizarCidade } from "./cidades";
+import { cidadeDeFora, cidadeDigitada, contarLugaresDaCidadeDeFora, idsDosLugaresDaCidadeDeFora, type CidadeDeFora } from "./cidadesDeFora";
 import { chaveGoogle, detalhesDoGoogle, idGoogleDoPonto } from "./googlePlaces";
 import { minutosEstimados, minutosParaPercorrer } from "./trajeto";
 
@@ -72,6 +73,8 @@ export interface PontoRecomendado extends Omit<CandidatoRoteiro, "mediaAvaliacao
 export interface EtapaDoRoteiro {
   cidade: string;
   dias: number;
+  /** Cidade escolhida na busca; só muda alguma coisa nas de outros países. */
+  codigoIbge?: number;
   /** Viagem de carro: número do 1º dia da etapa no roteiro (há dias só de estrada antes). */
   primeiroDia?: number;
   /** Viagem de carro: estrada real até a cidade, descontada do 1º dia no lugar da linha reta (null = sem desconto). */
@@ -334,10 +337,12 @@ export function planejarRoteiro(
   return { pontos: escolhidos, avisos: naoEscolhidos.slice(0, 5).map((f) => f.texto), fechados: naoEscolhidos };
 }
 
-async function buscarCandidatos(cidades: string[]): Promise<CandidatoRoteiro[]> {
+async function buscarCandidatos(cidades: string[], deFora: CidadeDeFora | null): Promise<CandidatoRoteiro[]> {
   const pontos = await prisma.pontoTuristico.findMany({
     where: {
-      cidade: { in: cidades },
+      ...(deFora
+        ? { id: { in: await idsDosLugaresDaCidadeDeFora(deFora) } }
+        : { cidade: { in: cidades }, OR: [{ codigoMunicipio: null }, { municipio: { pais: "BR" } }] }),
       status: StatusPonto.PUBLICADO,
       // Hotel não é parada de passeio: o pernoite se escolhe à parte ("Onde dormir").
       categoria: { not: "Hospedagem" },
@@ -500,13 +505,14 @@ export async function gerarRoteiroSugerido(
   const inicio = params.dataHoraInicio.toISOString();
   const etapas = params.etapas && params.etapas.length > 0 ? params.etapas : [{ cidade: params.cidade, dias: 1 }];
   const nomes = new Map((await cidadesComPontos()).map((c) => [normalizarCidade(c.cidade), c.cidade]));
-  const resolvidas: (EtapaDoRoteiro & { nome: string; variantes: string[] })[] = [];
+  const resolvidas: (EtapaDoRoteiro & { nome: string; variantes: string[]; deFora: CidadeDeFora | null })[] = [];
 
   for (const etapa of etapas) {
-    const variantes = await variantesDaCidade(etapa.cidade);
+    const escolhida = etapa.codigoIbge !== undefined ? await cidadeDeFora(etapa.codigoIbge) : null;
+    const { variantes, deFora } = escolhida ? { variantes: [], deFora: escolhida } : await cidadeDigitada(etapa.cidade);
 
     // Sem nenhum ponto na cidade, o roteiro sairia vazio sem explicação: diz quais cidades existem.
-    if (variantes.length === 0) {
+    if (deFora ? (await contarLugaresDaCidadeDeFora(deFora)) === 0 : variantes.length === 0) {
       const disponiveis = [...nomes.values()];
       const aviso =
         disponiveis.length > 0
@@ -516,14 +522,21 @@ export async function gerarRoteiroSugerido(
       return { pontos: [], avisos: [aviso], inicio, fallbackUsado: false, dias: [] };
     }
 
-    resolvidas.push({ ...etapa, nome: nomes.get(normalizarCidade(etapa.cidade)) ?? variantes[0], variantes });
+    let nome = deFora?.cidade ?? nomes.get(normalizarCidade(etapa.cidade)) ?? variantes[0];
+
+    // Duas cidades de mesmo nome na viagem (Córdoba na Argentina e na Colômbia): o nome precisa separar.
+    if (resolvidas.some((r) => r.nome === nome && r.deFora?.codigoIbge !== deFora?.codigoIbge)) {
+      nome = `${nome} (${deFora?.regiao ?? "Brasil"})`;
+    }
+
+    resolvidas.push({ ...etapa, nome, variantes, deFora });
   }
 
   const candidatosPorCidade = new Map<string, CandidatoRoteiro[]>();
 
   for (const etapa of resolvidas) {
     if (!candidatosPorCidade.has(etapa.nome)) {
-      candidatosPorCidade.set(etapa.nome, await buscarCandidatos(etapa.variantes));
+      candidatosPorCidade.set(etapa.nome, await buscarCandidatos(etapa.variantes, etapa.deFora));
     }
   }
 

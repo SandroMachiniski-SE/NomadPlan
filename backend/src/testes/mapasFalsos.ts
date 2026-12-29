@@ -7,7 +7,7 @@ import { esquecerConsultasDosResumos } from "../lib/resumoOsm";
 
 export interface ChamadaDeMapa {
   url: string;
-  servico: "nominatim" | "overpass" | "osrm" | "wikidata" | "commons";
+  servico: "nominatim" | "overpass" | "osrm" | "wikidata" | "commons" | "cambio";
   corpo: string | null;
 }
 
@@ -21,6 +21,8 @@ export interface MapasFalsos {
   overpass?: (consulta: string) => RespostaDeMapa;
   /** Rota do OSRM para a URL pedida (".../route/v1/driving/lon,lat;lon,lat?..."). */
   osrm?: (url: string) => RespostaDeMapa;
+  /** Taxas do Frankfurter. */
+  cambio?: () => RespostaDeMapa;
 }
 
 export function instalarMapasFalsos(respostas: MapasFalsos) {
@@ -50,6 +52,9 @@ export function instalarMapasFalsos(respostas: MapasFalsos) {
     } else if (url.startsWith("https://commons.wikimedia.org/")) {
       servico = "commons";
       resposta = { corpo: { query: { pages: {} } } };
+    } else if (url.startsWith("https://api.frankfurter.dev/")) {
+      servico = "cambio";
+      resposta = respostas.cambio?.();
     }
 
     if (!servico) {
