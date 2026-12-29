@@ -51,6 +51,16 @@ export const limiteCadastroPontos = rateLimit({
   message: { erro: "Muitos lugares cadastrados ou enviados em pouco tempo. Aguarde alguns minutos e tente novamente." },
 });
 
+// Pedido de informação sobre um passeio: é aberto a quem não tem conta, então o limite segura o spam.
+export const limiteInteresse = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  skip: semLimite,
+  legacyHeaders: false,
+  message: { erro: "Muitos pedidos enviados em pouco tempo. Aguarde alguns minutos e tente novamente." },
+});
+
 // A viagem de carro consulta servidores públicos de rotas e mapas (OSRM, Overpass) quando a rota
 // ainda não está no banco; só os pedidos com viagem de carro contam.
 export const limiteViagemDeCarro = rateLimit({

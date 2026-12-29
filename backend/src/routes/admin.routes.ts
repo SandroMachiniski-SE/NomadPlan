@@ -6,6 +6,9 @@ import { autenticar, autorizar } from "../middleware/auth";
 import { registrarAuditoria } from "../lib/auditoria";
 import { ehRegistroInexistente } from "../lib/prismaErros";
 import { serieDeUso, serieParaCsv } from "../lib/metricasUso";
+import adminDicasRouter from "./adminDicas.routes";
+import adminInstagramRouter from "./adminInstagram.routes";
+import adminPasseiosRouter from "./adminPasseios.routes";
 
 const adminRouter = Router();
 
@@ -18,6 +21,13 @@ const alterarPapelSchema = z.object({
 });
 
 adminRouter.use(autenticar);
+
+// Dicas, passeios de parceiros, interesses recebidos e configurações do site: só o administrador.
+adminRouter.use("/dicas", autorizar(TipoConta.ADMIN), adminDicasRouter);
+adminRouter.use(["/configuracoes", "/instagram"], autorizar(TipoConta.ADMIN));
+adminRouter.use(["/parceiros", "/passeios", "/interesses", "/interesses.csv"], autorizar(TipoConta.ADMIN));
+adminRouter.use(adminInstagramRouter);
+adminRouter.use(adminPasseiosRouter);
 
 // RF19: gestão de papéis/permissões — apenas ADMIN pode ver/alterar contas.
 adminRouter.get("/usuarios", autorizar(TipoConta.ADMIN), async (_req: Request, res: Response) => {
