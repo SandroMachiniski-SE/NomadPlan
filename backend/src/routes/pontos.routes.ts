@@ -31,6 +31,7 @@ import { registrarEvento } from "../lib/metricasUso";
 import { pontosDeUsuariosSemelhantes } from "../lib/similaridade";
 import { bonusDeCadastro } from "../lib/recomendacao";
 import { cidadesComPontos, variantesDaCidade } from "../lib/cidades";
+import { ligarPontosACidade } from "../lib/cidadeDoPonto";
 import { preferenciasAtendidas } from "../lib/preferencias";
 import { MENSAGEM_URL_HTTP, normalizarUrlHttp } from "../lib/urlHttp";
 
@@ -381,6 +382,7 @@ pontosRouter.post(
         select: pontoSelecaoCompleta,
       });
 
+      await ligarPontosACidade([ponto.id]);
       registrarEvento("ponto_cadastrado");
 
       await registrarAuditoria({
@@ -634,6 +636,7 @@ pontosRouter.post(
 
       const resultados: { linha: number; sucesso: boolean; motivo?: string }[] = [];
       const candidatosPorCidade = new Map<string, CandidatoDuplicado[]>();
+      const idsCriados: number[] = [];
 
       for (const linha of linhas) {
         if (linha.erro) {
@@ -702,8 +705,11 @@ pontosRouter.post(
         });
 
         candidatos.push(criado);
+        idsCriados.push(criado.id);
         resultados.push({ linha: linha.numero, sucesso: true });
       }
+
+      await ligarPontosACidade(idsCriados);
 
       await registrarAuditoria({
         idUsuario: req.usuario!.id,
@@ -985,6 +991,7 @@ pontosRouter.put("/:id", autenticar, async (req: Request, res: Response) => {
       }
 
       await registrarVersaoPonto(ponto, "edicao", req.usuario!.id, tx);
+      await ligarPontosACidade([id.data], tx);
 
       return tx.pontoTuristico.findUnique({ where: { id: id.data }, select: pontoSelecaoCompleta });
     });
@@ -1653,7 +1660,7 @@ pontosRouter.post(
       const ponteAtualizado = await prisma.$transaction(async (tx) => {
         await registrarVersaoPonto(ponto, "antes_de_restaurar", req.usuario!.id, tx);
 
-        return tx.pontoTuristico.update({
+        const restaurado = await tx.pontoTuristico.update({
           where: { id: id.data },
           data: {
             ...(versao.dados as Prisma.PontoTuristicoUpdateInput),
@@ -1661,6 +1668,10 @@ pontosRouter.post(
           },
           select: pontoSelecaoCompleta,
         });
+
+        await ligarPontosACidade([id.data], tx);
+
+        return restaurado;
       });
 
       await registrarAuditoria({

@@ -4,6 +4,7 @@ import { OrigemRegistro, PontoTuristico, StatusPonto } from "@prisma/client";
 import prisma from "./prisma";
 import { distanciaMetros } from "./geo";
 import { registrarVersaoPonto } from "./versionamento";
+import { ligarPontosSemCidade } from "./cidadeDoPonto";
 import {
   aceitaContatoDoOverture,
   correspondente,
@@ -178,6 +179,7 @@ export async function importarOverture(
       });
 
       resumo.criados += count;
+      await ligarPontosSemCidade([cidade]);
     }
   }
 

@@ -26,6 +26,8 @@
     "municipios:baixar": "tsx src/scripts/baixarMunicipios.ts",
     "municipios:importar": "tsx src/scripts/importarMunicipios.ts",
     "municipios:populacao": "tsx src/scripts/baixarPopulacao.ts",
+    "cidades:baixar": "tsx src/scripts/baixarCidades.ts",
+    "cidades:importar": "tsx src/scripts/importarCidades.ts",
     "viagem:preparar": "tsx src/scripts/prepararViagem.ts",
     "viagem:aquecer": "tsx src/scripts/aquecerResumos.ts",
     "destinos:preparar": "tsx src/scripts/prepararDestinos.ts",

@@ -1,5 +1,6 @@
 import { Prisma, PontoTuristico } from "@prisma/client";
 import { registrarVersaoPonto } from "./versionamento";
+import { ligarPontosACidade } from "./cidadeDoPonto";
 
 /**
  * Aplica ao ponto os campos de uma sugestão aceita. Guarda antes o estado anterior no
@@ -22,4 +23,5 @@ export async function aplicarCamposAoPonto(
       versao: { increment: 1 },
     },
   });
+  await ligarPontosACidade([ponto.id], tx);
 }
