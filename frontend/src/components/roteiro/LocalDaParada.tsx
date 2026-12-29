@@ -5,7 +5,7 @@ import type { Posicao } from "../MapaDeLocalizacao";
 import MapaDeLocalizacaoCarregavel from "../MapaDeLocalizacaoCarregavel";
 
 interface LocalDaParadaProps {
-  /** Nome digitado (a hospedagem): também serve para procurar no mapa quando não há endereço. */
+  /** Nome digitado: também serve para procurar no mapa quando não há endereço. */
   nome: string;
   /** Cidade da busca: o mapa começa nela e a procura de endereço fica dentro dela. */
   cidade: string;
@@ -16,7 +16,7 @@ interface LocalDaParadaProps {
 type Aviso = { tipo: "sucesso" | "info" | "erro"; texto: string };
 
 /**
- * Onde fica uma parada que não é um ponto cadastrado (a hospedagem digitada): a pessoa procura pelo
+ * Onde fica uma parada que não é um ponto cadastrado (hospedagem ou ponto digitado): a pessoa procura pelo
  * endereço ou pelo nome, ou clica no mapa / arrasta o pino. Sem posição a parada vale só como texto.
  */
 function LocalDaParada({ nome, cidade, posicao, aoMudar }: LocalDaParadaProps) {
@@ -62,7 +62,7 @@ function LocalDaParada({ nome, cidade, posicao, aoMudar }: LocalDaParadaProps) {
     }
 
     if (!consulta) {
-      setAviso({ tipo: "erro", texto: "Digite o endereço ou o nome da hospedagem para procurar." });
+      setAviso({ tipo: "erro", texto: "Digite o endereço ou o nome do lugar para procurar." });
       return;
     }
 
