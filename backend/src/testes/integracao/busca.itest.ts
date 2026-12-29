@@ -59,6 +59,46 @@ describe("busca de pontos turísticos", () => {
       assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Joinville&categoria=Cultura")), []);
     });
 
+    it("a busca por texto ignora acentos, nos dois sentidos", async () => {
+      await criarPonto({ nome: "Cataratas do Iguaçu" });
+      await criarPonto({ nome: "Marco das Tres Fronteiras", descricao: "Encontro dos rios Iguacu e Paraná" });
+      await criarPonto({ nome: "Praça" });
+
+      for (const termo of ["iguacu", "iguaçu", "IGUAÇU"]) {
+        const r = await api("GET", `/pontos?busca=${encodeURIComponent(termo)}`);
+
+        assert.equal(r.corpo.total, 2, termo);
+        // Quem tem o termo no nome continua vindo antes de quem só tem na descrição.
+        assert.deepEqual(nomes(r), ["Cataratas do Iguaçu", "Marco das Tres Fronteiras"], termo);
+      }
+
+      assert.deepEqual(nomes(await api("GET", "/pontos?busca=praca")), ["Praça"]);
+      assert.deepEqual(nomes(await api("GET", `/pontos?busca=${encodeURIComponent("três")}`)), ["Marco das Tres Fronteiras"]);
+    });
+
+    it("cidade pela metade, categoria, acessibilidade e preço também ignoram acentos", async () => {
+      await criarPonto({
+        nome: "A",
+        cidade: "Foz do Iguaçu",
+        categoria: "Ecológico",
+        acessibilidade: "Elevador e audiodescrição",
+        faixaPreco: "Grátis",
+      });
+      await criarPonto({ nome: "B", cidade: "Blumenau", categoria: "Cultura", acessibilidade: null, faixaPreco: "$$" });
+
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=iguacu")), ["A"]);
+      assert.deepEqual(nomes(await api("GET", "/pontos?categoria=ecologico")), ["A"]);
+      assert.deepEqual(nomes(await api("GET", "/pontos?acessibilidade=audiodescricao")), ["A"]);
+      assert.deepEqual(nomes(await api("GET", "/pontos?faixaPreco=gratis")), ["A"]);
+    });
+
+    it("os curingas digitados continuam valendo como texto comum", async () => {
+      await criarPonto({ nome: "Praça" });
+
+      assert.deepEqual(nomes(await api("GET", "/pontos?busca=%25")), []);
+      assert.deepEqual(nomes(await api("GET", "/pontos?busca=pra_a")), []);
+    });
+
     it("busca por texto no nome e na descrição", async () => {
       await criarPonto({ nome: "Museu da Imigração", descricao: "Acervo histórico" });
       await criarPonto({ nome: "Parque", descricao: "Tem uma exposição de imigração" });

@@ -81,6 +81,11 @@ function contem(texto: string): string {
   return `%${escaparLike(texto)}%`;
 }
 
+/** `coluna ILIKE padrão` sem diferenciar acentos: "iguacu" acha "Iguaçu" e vice-versa. */
+function parecido(coluna: Prisma.Sql, padrao: string): Prisma.Sql {
+  return Prisma.sql`unaccent(${coluna}) ILIKE unaccent(${padrao})`;
+}
+
 function montarOrdenacao(filtros: FiltrosBusca, comCoordenadas: boolean): Prisma.Sql {
   const ordenacao: Ordenacao = filtros.ordenar ?? (comCoordenadas ? "distancia" : "relevancia");
 
@@ -94,8 +99,8 @@ function montarOrdenacao(filtros: FiltrosBusca, comCoordenadas: boolean): Prisma
     case "relevancia": {
       const peso = filtros.busca
         ? Prisma.sql`CASE
-            WHEN p.nome ILIKE ${`${escaparLike(filtros.busca)}%`} THEN 0
-            WHEN p.nome ILIKE ${contem(filtros.busca)} THEN 1
+            WHEN ${parecido(Prisma.sql`p.nome`, `${escaparLike(filtros.busca)}%`)} THEN 0
+            WHEN ${parecido(Prisma.sql`p.nome`, contem(filtros.busca))} THEN 1
             ELSE 2
           END,`
         : Prisma.empty;
@@ -183,7 +188,7 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
     const naCidade =
       variantes.length > 0
         ? Prisma.sql`p.cidade IN (${Prisma.join(variantes)})`
-        : Prisma.sql`p.cidade ILIKE ${contem(filtros.cidade)}`;
+        : parecido(Prisma.sql`p.cidade`, contem(filtros.cidade));
     const centro =
       filtros.arredoresKm !== undefined && !comCoordenadas ? await centroDaCidade(filtros.cidade, variantes) : null;
 
@@ -196,15 +201,15 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
       condicoes.push(naCidade);
     }
   }
-  if (filtros.categoria) condicoes.push(Prisma.sql`p.categoria ILIKE ${contem(filtros.categoria)}`);
+  if (filtros.categoria) condicoes.push(parecido(Prisma.sql`p.categoria`, contem(filtros.categoria)));
   if (filtros.acessibilidade) {
-    condicoes.push(Prisma.sql`p.acessibilidade ILIKE ${contem(filtros.acessibilidade)}`);
+    condicoes.push(parecido(Prisma.sql`p.acessibilidade`, contem(filtros.acessibilidade)));
   }
-  if (filtros.faixaPreco) condicoes.push(Prisma.sql`p.faixa_preco ILIKE ${contem(filtros.faixaPreco)}`);
+  if (filtros.faixaPreco) condicoes.push(parecido(Prisma.sql`p.faixa_preco`, contem(filtros.faixaPreco)));
   if (filtros.busca) {
-    condicoes.push(
-      Prisma.sql`(p.nome ILIKE ${contem(filtros.busca)} OR p.descricao ILIKE ${contem(filtros.busca)})`,
-    );
+    const padrao = contem(filtros.busca);
+
+    condicoes.push(Prisma.sql`(${parecido(Prisma.sql`p.nome`, padrao)} OR ${parecido(Prisma.sql`p.descricao`, padrao)})`);
   }
   if (filtros.notaMinima !== undefined) {
     condicoes.push(Prisma.sql`COALESCE(a.media, 0) >= ${filtros.notaMinima}`);
