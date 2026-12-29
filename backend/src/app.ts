@@ -15,6 +15,9 @@ import salvosRouter from "./routes/salvos.routes";
 import convitesRouter from "./routes/convites.routes";
 import cidadesRouter from "./routes/cidades.routes";
 import publicacoesRouter from "./routes/publicacoes.routes";
+import dicasRouter from "./routes/dicas.routes";
+import passeiosRouter from "./routes/passeios.routes";
+import configuracoesRouter from "./routes/configuracoes.routes";
 import { limiteGeral } from "./middleware/rateLimit";
 import { medirRequisicoes } from "./lib/prometheus";
 
@@ -91,6 +94,9 @@ export function criarApp(): express.Express {
   app.use("/convites", convitesRouter);
   app.use("/cidades", cidadesRouter);
   app.use("/publicacoes", publicacoesRouter);
+  app.use("/dicas", dicasRouter);
+  app.use("/passeios", passeiosRouter);
+  app.use("/configuracoes", configuracoesRouter);
   app.use("/admin", adminRouter);
 
   app.use((_req, res) => {

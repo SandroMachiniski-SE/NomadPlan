@@ -120,6 +120,20 @@ Trilha de auditoria (RF20): `id`, `id_usuario` (nulo para ações do sistema ou 
 
 Uso agregado (RF28): chave (`dia`, `tipo`), `total`. Os eventos são contados em memória e gravados em lote a cada poucos segundos (e no desligamento do servidor).
 
+### `dica`
+
+Um Reel escolhido pela administração. `id`, `titulo`, `anotacao`, `link_instagram`, `id_instagram` (id do Reel na conta do NomadPlan; único, nulo quando a dica veio de um link), `perfil_origem` (o @ de quem publicou), `id_ponto` e `id_roteiro` (FK, opcionais; ficam nulos se o ponto ou o roteiro for apagado), `imagem_url`, `imagem_credito`, `status` (`StatusPublicacao`: `RASCUNHO`, `PUBLICADO`, `ARQUIVADO`), `destaque`, `id_autor` (FK), `data_criacao`, `data_atualizacao`.
+
+### `parceiro`, `passeio` e `interesse_passeio`
+
+`parceiro`: quem organiza e cobra os passeios; não tem login. `id`, `nome` (o único campo público), `descricao`, `contato_nome`, `contato_email`, `contato_telefone`, `site`, `logo_url` (reservada, ainda sem tela), `ativo`, `observacoes`, `data_criacao`.
+`passeio`: `id`, `id_parceiro` (FK), `titulo`, `resumo`, `descricao`, `destino`, `duracao_dias`, `duracao_texto`, `preco_desde_centavos` (nulo = sob consulta), `preco_observacao`, `etiquetas`, `incluso`, `nao_incluso`, `organizador_texto`, `imagem_url`, `imagem_credito`, `imagem_fonte`, `status` (`StatusPublicacao`), `destaque`, `ordem`, `data_criacao`, `data_atualizacao`.
+`interesse_passeio`: pedido de informação, só com consentimento. `id`, `id_passeio` (FK, cascata), `nome`, `email`, `telefone`, `periodo_pretendido`, `quantidade_pessoas`, `mensagem`, `consentimento_em`, `consentimento_versao` (versão do texto aceito), `status` (`StatusInteresse`: `NOVO`, `ENVIADO_AO_PARCEIRO`, `CONCLUIDO`, `DESCARTADO`), `enviado_ao_parceiro_em`, `data_criacao`.
+
+### `configuracao_site` e `conexao_instagram`
+
+Uma linha cada (`id` = 1). `configuracao_site`: `instagram_url` e `instagram_usuario` do perfil mostrado no app, `data_atualizacao`. `conexao_instagram`: `token_cifrado` (AES, com a mesma chave do 2FA), `usuario`, `renovado_em`, `expira_em`.
+
 ## Relacionamentos
 
 ```
@@ -131,8 +145,11 @@ usuario 1──* log_auditoria                          roteiro 1──* item_ro
 usuario *──1 municipio (codigo_municipio_base)      roteiro 1──* versao_roteiro
 municipio 1──* ponto_turistico (codigo_municipio)
 municipio 1──* rota_em_cache (origem e destino)     roteiro 1──* trecho_estrada
+parceiro 1──* passeio 1──* interesse_passeio        dica *──1 ponto_turistico, dica *──1 roteiro (opcionais)
 ```
 
 ## Dados pessoais (LGPD)
 
 Dados pessoais ficam em `usuario` (nome, e-mail, cidade e município de casa, consumo do carro, preferências), em `log_auditoria.detalhes` (endereço IP de tentativas de login) e nas fotos de avaliações. `GET /auth/me/dados` exporta tudo isso; `DELETE /auth/me` anonimiza a conta (a linha é mantida, sem dados pessoais, para preservar o histórico), apaga roteiros, favoritos, notificações e fotos de avaliação, e remove os rascunhos e pontos rejeitados do usuário; os pontos já publicados continuam no inventário, sem responsável. Nome e e-mail são trocados por valores neutros (`Usuário removido`, `removido-<id>@anonimo.invalid`), o 2FA é desligado e a senha vira um hash inutilizável. O endereço IP das tentativas de login falhas é apagado do log.
+
+`interesse_passeio` guarda nome, e-mail, telefone e mensagem de quem pediu informação sobre um passeio, com ou sem conta. Só a administração vê e repassa ao parceiro; a exclusão é pedida pelo canal da Política de Privacidade e feita em Admin → Interesses → "Excluir dados". Não entra na exportação nem na anonimização da conta, porque não é ligado a ela.

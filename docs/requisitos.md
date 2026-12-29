@@ -38,6 +38,7 @@ pasta `e2e/testes/`) que percorre a história no navegador.
 | H9 | Como morador, quero cadastrar um lugar que falta (até marcando no mapa), para ajudar a comunidade. | RF04 | `03-cadastro-e-moderacao`, `13-lugar-novo-no-mapa` |
 | H10 | Como moderador, quero revisar, aprovar ou rejeitar (com motivo) os cadastros e as sugestões, para manter a qualidade dos dados. | RF06, RF15 | `03-cadastro-e-moderacao` |
 | H11 | Como administrador, quero ver o log de auditoria e as métricas de uso, para acompanhar o sistema. | RF19, RF20, RF28 | `06-administracao` |
+| H14 | Como visitante, quero ver dicas escolhidas pela equipe e pedir informação sobre passeios de parceiros, para me inspirar e falar com quem organiza. | (extensão) | `16-dicas-e-passeios` |
 | H12 | Como usuária, quero baixar meus dados e excluir a minha conta, para exercer os direitos da LGPD. | RNF13 | `05-perfil-e-privacidade` |
 
 ## Fluxos de negócio completos

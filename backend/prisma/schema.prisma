@@ -86,6 +86,7 @@ model Usuario {
   colaboracoes        ColaboradorRoteiro[]
   convitesEnviados    ConviteRoteiro[]
   publicacoes         Publicacao[]
+  dicas               Dica[]
 
   @@map("usuario")
 }
@@ -192,6 +193,7 @@ model PontoTuristico {
   avaliacoes   Avaliacao[]
   versoes      VersaoPonto[]
   salvosPor    PontoSalvo[]
+  dicas        Dica[]
 
   @@index([cidade])
   @@index([codigoMunicipio])
@@ -346,6 +348,7 @@ model Roteiro {
   municipioDeOrigem Municipio?      @relation(fields: [viagemOrigem], references: [codigoIbge])
   trechosEstrada    TrechoEstrada[]
   publicacoes       Publicacao[]
+  dicas             Dica[]
 
   @@index([idUsuario])
   @@map("roteiro")
@@ -528,4 +531,149 @@ model Publicacao {
 
   @@index([publicadaEm])
   @@map("publicacao")
+}
+
+// Dicas e passeios: tudo é cadastrado pelo administrador, e só o que está PUBLICADO aparece no app.
+enum StatusPublicacao {
+  RASCUNHO
+  PUBLICADO
+  ARQUIVADO
+}
+
+enum StatusInteresse {
+  NOVO
+  ENVIADO_AO_PARCEIRO
+  CONCLUIDO
+  DESCARTADO
+}
+
+// Configurações públicas do site: uma linha só (id = 1), criada na primeira gravação. `instagramUrl` é o
+// perfil da marca, não o link de um post (esse fica em Dica.linkInstagram); nulo, nada aparece no app.
+model ConfiguracaoSite {
+  id               Int      @id @default(1)
+  instagramUrl     String?  @map("instagram_url")
+  instagramUsuario String?  @map("instagram_usuario")
+  dataAtualizacao  DateTime @updatedAt @map("data_atualizacao")
+
+  @@map("configuracao_site")
+}
+
+// Ligação com a conta profissional do NomadPlan no Instagram, para escolher os próprios Reels no painel.
+// Uma linha só (id = 1). O token vale 60 dias, é renovado sozinho e fica criptografado (lib/criptografia.ts).
+model ConexaoInstagram {
+  id           Int      @id @default(1)
+  tokenCifrado String   @map("token_cifrado")
+  usuario      String
+  renovadoEm   DateTime @map("renovado_em")
+  expiraEm     DateTime @map("expira_em")
+
+  @@map("conexao_instagram")
+}
+
+// Um Reel com título, anotação e capa, ligado (ou não) a um ponto e a um roteiro. Nunca vira parada sozinha.
+model Dica {
+  id              Int              @id @default(autoincrement())
+  titulo          String
+  anotacao        String?
+  linkInstagram   String           @map("link_instagram")
+  // Id do Reel na conta do NomadPlan, quando a dica veio de lá: o mesmo Reel não entra duas vezes.
+  idInstagram     String?          @unique @map("id_instagram")
+  // @ de quem publicou o Reel, como crédito.
+  perfilOrigem    String?          @map("perfil_origem")
+  idPonto         Int?             @map("id_ponto")
+  idRoteiro       Int?             @map("id_roteiro")
+  imagemUrl       String?          @map("imagem_url")
+  imagemCredito   String?          @map("imagem_credito")
+  status          StatusPublicacao @default(RASCUNHO)
+  destaque        Boolean          @default(false)
+  idAutor         Int?             @map("id_autor")
+  dataCriacao     DateTime         @default(now()) @map("data_criacao")
+  dataAtualizacao DateTime         @updatedAt @map("data_atualizacao")
+
+  ponto   PontoTuristico? @relation(fields: [idPonto], references: [id], onDelete: SetNull)
+  roteiro Roteiro?        @relation(fields: [idRoteiro], references: [id], onDelete: SetNull)
+  autor   Usuario?        @relation(fields: [idAutor], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([idPonto])
+  @@index([idRoteiro])
+  @@map("dica")
+}
+
+// Empresa ou guia que organiza e cobra o passeio. Não tem login: só o nome aparece no app, o resto
+// (contato, observações) é do administrador e nunca sai em rota pública.
+model Parceiro {
+  id              Int      @id @default(autoincrement())
+  nome            String
+  descricao       String?
+  contatoNome     String?  @map("contato_nome")
+  contatoEmail    String?  @map("contato_email")
+  contatoTelefone String?  @map("contato_telefone")
+  site            String?
+  logoUrl         String?  @map("logo_url")
+  ativo           Boolean  @default(true)
+  observacoes     String?
+  dataCriacao     DateTime @default(now()) @map("data_criacao")
+
+  passeios Passeio[]
+
+  @@map("parceiro")
+}
+
+model Passeio {
+  id                 Int              @id @default(autoincrement())
+  idParceiro         Int              @map("id_parceiro")
+  titulo             String
+  resumo             String
+  descricao          String?
+  destino            String
+  duracaoDias        Int?             @map("duracao_dias")
+  // Como a duração aparece ("8 dias", "meio período"); sem ele, vale `duracaoDias`.
+  duracaoTexto       String?          @map("duracao_texto")
+  precoDesdeCentavos Int?             @map("preco_desde_centavos")
+  precoObservacao    String?          @map("preco_observacao")
+  etiquetas          String[]         @default([])
+  incluso            String?
+  naoIncluso         String?          @map("nao_incluso")
+  // Quem organiza e cobra.
+  organizadorTexto   String           @map("organizador_texto")
+  imagemUrl          String?          @map("imagem_url")
+  imagemCredito      String?          @map("imagem_credito")
+  imagemFonte        String?          @map("imagem_fonte")
+  status             StatusPublicacao @default(RASCUNHO)
+  destaque           Boolean          @default(false)
+  ordem              Int              @default(0)
+  dataCriacao        DateTime         @default(now()) @map("data_criacao")
+  dataAtualizacao    DateTime         @updatedAt @map("data_atualizacao")
+
+  parceiro   Parceiro           @relation(fields: [idParceiro], references: [id])
+  interesses InteressePasseio[]
+
+  @@index([status])
+  @@index([destino])
+  @@index([idParceiro])
+  @@map("passeio")
+}
+
+// Pedido de informação (não é reserva). Só existe com o consentimento, gravado com data e versão do texto.
+model InteressePasseio {
+  id                  Int             @id @default(autoincrement())
+  idPasseio           Int             @map("id_passeio")
+  nome                String
+  email               String
+  telefone            String?
+  periodoPretendido   String?         @map("periodo_pretendido")
+  quantidadePessoas   Int?            @map("quantidade_pessoas")
+  mensagem            String?
+  consentimentoEm     DateTime        @map("consentimento_em")
+  consentimentoVersao String          @map("consentimento_versao")
+  status              StatusInteresse @default(NOVO)
+  enviadoAoParceiroEm DateTime?       @map("enviado_ao_parceiro_em")
+  dataCriacao         DateTime        @default(now()) @map("data_criacao")
+
+  passeio Passeio @relation(fields: [idPasseio], references: [id], onDelete: Cascade)
+
+  @@index([idPasseio])
+  @@index([status])
+  @@map("interesse_passeio")
 }

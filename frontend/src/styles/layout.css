@@ -93,7 +93,7 @@
 
 .site-nav {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   align-items: center;
   gap: 0.15rem;
   margin-left: 1rem;
@@ -125,12 +125,14 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .user-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
   max-width: 220px;
   padding: 0.25rem 0.8rem 0.25rem 0.3rem;
   border-radius: var(--radius-pill);
@@ -188,7 +190,25 @@
   height: 22px;
 }
 
-@media (max-width: 960px) {
+/* Moderação e administração têm mais itens: o menu aperta e só a inicial da pessoa aparece. */
+@media (min-width: 1181px) {
+  .site-menu:has(.nav-link:nth-child(7)) .nav-link {
+    padding-inline: 0.45rem;
+  }
+
+  .site-menu:has(.nav-link:nth-child(7)) .user-chip {
+    padding-right: 0.3rem;
+  }
+
+  .site-menu:has(.nav-link:nth-child(7)) .user-chip__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1180px) {
   .nav-toggle {
     display: grid;
   }

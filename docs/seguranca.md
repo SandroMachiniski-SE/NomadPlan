@@ -23,7 +23,9 @@ Este documento resume os controles de segurança do sistema, organizados pelo OW
 - Portabilidade: o próprio usuário baixa seus dados em JSON (Perfil → *Baixar meus dados*).
 - Exclusão: o usuário anonimiza a conta pelo Perfil, confirmando com a senha (e o código do 2FA). Detalhes no [dicionário de dados](dicionario-de-dados.md#dados-pessoais-lgpd).
 - Minimização: o e-mail nunca é exibido a outros usuários; a localização usada em buscas "perto de mim" não é gravada.
-- Serviços de terceiros carregados pelo navegador: as imagens do mapa (OpenStreetMap), as fotos importadas do Wikimedia Commons e, com a integração ligada, as fotos do Google vêm direto desses servidores, que recebem o endereço IP de quem visualiza a página, como em qualquer site que usa esses serviços. Nenhum dado da conta é enviado a eles.
+- Serviços de terceiros carregados pelo navegador: as imagens do mapa (OpenStreetMap), as fotos importadas do Wikimedia Commons e, com a integração ligada, as fotos do Google vêm direto desses servidores, que recebem o endereço IP de quem visualiza a página, como em qualquer site que usa esses serviços. Nenhum dado da conta é enviado a eles. As capas dos Reels só vêm do Instagram no painel do administrador, ao escolher; no app, elas saem do nosso servidor.
+- Interesse em passeios: só é gravado com consentimento (data e versão do texto). Nome, e-mail, telefone e mensagem ficam restritos à administração, não vão para o log nem para as métricas, e podem ser apagados em Admin → Interesses.
+- Token do Instagram: cifrado no banco, nunca devolvido pela API nem escrito no log.
 
 ### Localização e viagem de carro
 

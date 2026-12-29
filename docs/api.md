@@ -186,6 +186,52 @@ Dicas e roteiros prontos da página inicial. Ler é público; escrever é da mod
 A leitura de um roteiro pronto mostra dias, paradas e observações. Notas, custos, orçamento e pontos que não estão
 publicados ficam de fora, tanto na leitura quanto na cópia.
 
+## Dicas — `/dicas`
+
+Reels escolhidos pela administração. Só o que está `PUBLICADO` aparece; ler é público.
+
+| Método e caminho | Quem | O que faz |
+|---|---|---|
+| `GET /dicas` | público | `{ total, dados }`. Filtros: `busca` (sem diferenciar acentos), `pontoId`, `comPonto`, `destaque`, `limite` (até 60) e `pagina` |
+| `GET /dicas?roteiroId=` | quem pode ver o roteiro | `{ total, dados: [{ idPonto, dicas }], doRoteiro }`: as dicas dos pontos do roteiro e as ligadas ao roteiro inteiro. Roteiro que a pessoa não pode ver responde `404` |
+| `GET /dicas/:id` | público | Uma dica publicada |
+
+Uma dica nunca vira parada e não muda tempo, distância nem orçamento do roteiro.
+
+## Passeios de parceiros — `/passeios`
+
+| Método e caminho | Quem | O que faz |
+|---|---|---|
+| `GET /passeios` | público | `{ total, dados, etiquetas }`. Filtros: `destino`, `etiqueta`, `parceiroId`, `destaque` |
+| `GET /passeios/:id` | público | Um passeio publicado. Do parceiro só sai o nome |
+| `POST /passeios/:id/interesses` | público | Pedido de informação (não é reserva): `nome`, `email`, `consentimento: true` e, opcionais, `telefone`, `periodoPretendido`, `quantidadePessoas`, `mensagem`. Até 5 a cada 15 minutos por endereço de rede |
+
+Passeio de parceiro inativo some do app, mesmo publicado.
+
+## Configurações públicas — `/configuracoes`
+
+`GET /configuracoes` responde `{ instagramUrl, instagramUsuario }`; os dois são nulos enquanto o perfil não foi informado.
+
+## Dicas, passeios e Instagram no painel — `/admin` 🔒 (admin)
+
+| Método e caminho | O que faz |
+|---|---|
+| `GET /admin/dicas?status=&busca=` · `POST /admin/dicas` | Lista todas · cria em rascunho: `titulo`, `linkInstagram`, `anotacao`, `perfilOrigem`, `idPonto`, `idRoteiro`, `imagemCredito`, `destaque` |
+| `PATCH` · `DELETE /admin/dicas/:id` | Edita · exclui, com a capa |
+| `PATCH /admin/dicas/:id/status` | `status`: `RASCUNHO`, `PUBLICADO` ou `ARQUIVADO` |
+| `POST /admin/dicas/:id/imagem` | Envia a capa (campo `imagem`; JPG, PNG ou WEBP até 5 MB) |
+| `GET` · `POST /admin/parceiros` · `PATCH /admin/parceiros/:id` | Parceiros, com contato e observações (só aqui) |
+| `GET /admin/passeios?status=` · `POST /admin/passeios` · `PATCH /admin/passeios/:id` | Passeios |
+| `PATCH /admin/passeios/:id/status` · `POST /admin/passeios/:id/imagem` | Situação · capa |
+| `GET /admin/interesses?status=&passeioId=` · `GET /admin/interesses.csv` | Pedidos recebidos, em lista ou em CSV |
+| `PATCH /admin/interesses/:id/status` · `DELETE /admin/interesses/:id` | `NOVO`, `ENVIADO_AO_PARCEIRO`, `CONCLUIDO`, `DESCARTADO` · apaga os dados |
+| `GET` · `PATCH /admin/configuracoes` | Perfil do Instagram: `instagramUrl` (`@usuario` ou endereço; vazio limpa) |
+| `GET` · `PUT` · `DELETE /admin/instagram` | Situação da conta · conecta (`token`) · desconecta. O token nunca é devolvido |
+| `GET /admin/instagram/reels?apos=` | Reels da conta conectada, em páginas |
+| `POST /admin/instagram/reels/importar` | `ids` (1 a 12): cada Reel vira uma dica em rascunho, com a capa |
+
+Como conectar a conta: [instagram.md](instagram.md).
+
 ## Arquivos enviados
 
 Imagens ficam em `UPLOADS_DIR` e são servidas em `GET /uploads/<pasta>/<arquivo>` (somente leitura).

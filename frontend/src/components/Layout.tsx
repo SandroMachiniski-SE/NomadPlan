@@ -4,6 +4,7 @@ import { useAuth } from "../context/useAuth";
 import Icone from "./Icone";
 import NotificacoesSino from "./NotificacoesSino";
 import AvisoConsentimento from "./AvisoConsentimento";
+import LinkInstagram from "./LinkInstagram";
 
 function Marca() {
   return (
@@ -58,6 +59,14 @@ function Layout() {
             <nav className="site-nav" aria-label="Principal">
               <NavLink to="/" end className="nav-link">
                 Explorar
+              </NavLink>
+
+              <NavLink to="/dicas" className="nav-link">
+                Dicas
+              </NavLink>
+
+              <NavLink to="/passeios" className="nav-link">
+                Passeios
               </NavLink>
 
               {autenticado && (
@@ -162,6 +171,7 @@ function Layout() {
               Sua jornada digital, planejada e conectada. Descubra lugares e monte roteiros sob
               medida.
             </p>
+            <LinkInstagram />
           </div>
 
           <div>
@@ -169,6 +179,12 @@ function Layout() {
             <ul className="site-footer__links">
               <li>
                 <Link to="/">Buscar pontos turísticos</Link>
+              </li>
+              <li>
+                <Link to="/dicas">Dicas</Link>
+              </li>
+              <li>
+                <Link to="/passeios">Passeios</Link>
               </li>
               {autenticado && (
                 <li>
