@@ -11,11 +11,11 @@ import { consultarPreparo, PONTOS_PARA_CIDADE_PRONTA, pontosDaCidade, prepararCi
 
 // Viagem de carro saindo de casa: cada perna (casa → 1ª cidade, …) é dividida em dias de estrada
 // com pernoite, e o trecho que chega a uma cidade é descontado do 1º dia nela quando sobram ao
-// menos 2 horas de passeio; senão vira um dia só de estrada.
+// menos 2 horas de passeio; senão vira um dia só de estrada. Os dias pedidos são o total da viagem:
+// os dias de estrada saem dos dias das cidades (ver `encaixarNoTotal`).
 
 export const HORAS_MINIMAS_DE_PASSEIO_NA_CHEGADA = 2;
 export const KM_POR_DIA_PADRAO = 500;
-export const MAX_DIAS_DA_VIAGEM = 21;
 // Rodadas de "divide, busca os resumos que faltam e divide de novo" por perna.
 const RODADAS_DE_RESUMO = 3;
 const MAX_ATRACOES_NA_RESPOSTA = 5;
@@ -211,6 +211,37 @@ export function montarAgenda(
   }
 
   return { trechos, etapas, totalDeDias: dia };
+}
+
+/**
+ * Os dias pedidos são o total da viagem, estrada incluída: os dias de estrada saem dos dias das
+ * cidades. Numera a agenda com os dias pedidos e, enquanto passar do total, tira um dia da cidade
+ * com mais dias (a última, no empate), sem deixar nenhuma com menos de 1. Se mesmo assim passar
+ * (estrada demais para o total), devolve a agenda mínima e quem chamou decide o que dizer.
+ */
+export function encaixarNoTotal(
+  pernas: (PernaParaAgenda | null)[],
+  diasPedidos: number[],
+  horasDisponiveis: number,
+): { agenda: ReturnType<typeof montarAgenda>; dias: number[] } {
+  const total = diasPedidos.reduce((soma, d) => soma + d, 0);
+  const dias = [...diasPedidos];
+  let agenda = montarAgenda(pernas, dias, horasDisponiveis);
+
+  while (agenda.totalDeDias > total) {
+    let maior = -1;
+
+    dias.forEach((d, i) => {
+      if (d > 1 && (maior === -1 || d >= dias[maior])) maior = i;
+    });
+
+    if (maior === -1) break;
+
+    dias[maior] -= 1;
+    agenda = montarAgenda(pernas, dias, horasDisponiveis);
+  }
+
+  return { agenda, dias };
 }
 
 const rotulo = (m: { cidade: string; uf: string }) => `${m.cidade}/${m.uf}`;
@@ -477,15 +508,13 @@ export async function planejarViagemDeCarro(
     pernasDaAgenda.push({ trechos: dividida.trechos, terminaEmCasa: numero === etapas.length });
   }
 
-  const agenda = montarAgenda(
-    pernasDaAgenda,
-    etapas.map((e) => e.dias),
-    entrada.horasDisponiveis,
-  );
+  const diasPedidos = etapas.map((e) => e.dias);
+  const { agenda, dias: diasNasCidades } = encaixarNoTotal(pernasDaAgenda, diasPedidos, entrada.horasDisponiveis);
+  const totalPedido = diasPedidos.reduce((soma, d) => soma + d, 0);
 
-  if (agenda.totalDeDias > MAX_DIAS_DA_VIAGEM) {
+  if (agenda.totalDeDias > totalPedido) {
     throw new ErroDaViagem(
-      `Com ${entrada.kmPorDia} km por dia a viagem passa de ${MAX_DIAS_DA_VIAGEM} dias; aumente os km por dia ou diminua os dias nas cidades.`,
+      `Com ${entrada.kmPorDia} km por dia a viagem precisa de pelo menos ${agenda.totalDeDias} dias (a estrada e um dia em cada cidade), e você pediu ${totalPedido}; aumente os dias ou os km por dia.`,
     );
   }
 
@@ -530,7 +559,7 @@ export async function planejarViagemDeCarro(
 
     return {
       cidade: etapa.cidade,
-      dias: etapa.dias,
+      dias: diasNasCidades[indice],
       primeiroDia: agenda.etapas[indice].primeiroDia,
       ...(chegada === undefined ? {} : { chegada }),
       ...(minutosNoFim > 0 ? { minutosNoFimDoUltimoDia: minutosNoFim } : {}),
