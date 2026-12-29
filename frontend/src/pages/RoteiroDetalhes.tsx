@@ -5,6 +5,7 @@ import type { ItemRoteiro, PeriodoDoDia, ResumoOtimizacao, Roteiro, VersaoRoteir
 import type { Ponto, RespostaPontos } from "../types/ponto";
 import { extrairMensagemErro } from "../utils/erro";
 import Icone from "../components/Icone";
+import { CATEGORIAS_PONTOS, iconeDaCategoria } from "../constants/categorias";
 import MapaRoteiroCarregavel from "../components/MapaRoteiroCarregavel";
 import TrechoNaEstrada from "../components/viagem/TrechoNaEstrada";
 import { estradasNoMapa, ultimoDiaDeEstrada } from "../utils/viagem";
@@ -14,6 +15,8 @@ import ChecklistDoRoteiro from "../components/roteiro/ChecklistDoRoteiro";
 import NotasDoRoteiro from "../components/roteiro/NotasDoRoteiro";
 import Colaboradores from "../components/roteiro/Colaboradores";
 import SugestoesDeCidade from "../components/SugestoesDeCidade";
+import CampoPonto from "../components/roteiro/CampoPonto";
+import CartoesDePontos from "../components/roteiro/CartoesDePontos";
 import LocalDaParada from "../components/roteiro/LocalDaParada";
 import type { Posicao } from "../components/MapaDeLocalizacao";
 import { formatarDistancia, formatarMoeda } from "../utils/formatar";
@@ -35,6 +38,8 @@ type TipoDaNovaParada = "ponto" | "atividade" | "pernoite";
 
 // Até onde, em volta da cidade escolhida, a lista de pontos para adicionar vai buscar.
 const RAIO_DOS_ARREDORES_KM = 30;
+// Hospedagem não é visita: quem procura onde dormir usa a aba "Onde dormir".
+const CATEGORIAS_DE_VISITA = CATEGORIAS_PONTOS.filter((categoria) => categoria !== "Hospedagem");
 
 const ROTULO_MOTIVO_VERSAO: Record<string, string> = {
   edicao: "Dados do roteiro editados",
@@ -81,6 +86,12 @@ function RoteiroDetalhes() {
   const [observacao, setObservacao] = useState("");
   // Onde fica a hospedagem digitada, marcado no mapa (opcional).
   const [posicaoNova, setPosicaoNova] = useState<Posicao | null>(null);
+  // Campo do ponto turístico: o que está escrito, o que se procura e o filtro de categoria.
+  const [textoDoPonto, setTextoDoPonto] = useState("");
+  const [buscaDoPonto, setBuscaDoPonto] = useState("");
+  const [buscaConsultada, setBuscaConsultada] = useState("");
+  const [usandoTexto, setUsandoTexto] = useState(false);
+  const [categoriaDoPonto, setCategoriaDoPonto] = useState("");
   const [enviandoPonto, setEnviandoPonto] = useState(false);
   const [erroPonto, setErroPonto] = useState<string | null>(null);
 
@@ -152,12 +163,25 @@ function RoteiroDetalhes() {
 
   // A lista só é pedida depois que a pessoa para de digitar (cada letra não vira uma consulta).
   useEffect(() => {
+    // Antes de a cidade inicial ser preenchida o campo está vazio: um temporizador aqui poderia vencer
+    // depois dela e pedir a lista sem cidade.
+    if (!buscaPronta) return;
+
     const espera = window.setTimeout(() => setCidadeConsultada(cidadeDaBusca.trim()), 400);
 
     return () => window.clearTimeout(espera);
-  }, [cidadeDaBusca]);
+  }, [cidadeDaBusca, buscaPronta]);
 
-  const categoriaDaBusca = tipoNovaParada === "pernoite" ? "Hospedagem" : null;
+  const categoriaDaBusca =
+    tipoNovaParada === "pernoite" ? "Hospedagem" : tipoNovaParada === "ponto" ? categoriaDoPonto || null : null;
+  const termoDaBusca = tipoNovaParada === "ponto" ? buscaConsultada : "";
+
+  // Espera a pessoa parar de digitar o nome do ponto antes de procurar.
+  useEffect(() => {
+    const espera = window.setTimeout(() => setBuscaConsultada(buscaDoPonto.trim()), 300);
+
+    return () => window.clearTimeout(espera);
+  }, [buscaDoPonto]);
 
   // Sugere os pontos da cidade e dos arredores (mesmo que ela ainda não tenha pontos cadastrados);
   // sem cidade, os mais relevantes. Para a pernoite, as hospedagens da região.
@@ -173,6 +197,7 @@ function RoteiroDetalhes() {
             limite: 100,
             ...(cidadeConsultada ? { cidade: cidadeConsultada, arredoresKm: RAIO_DOS_ARREDORES_KM } : {}),
             ...(categoriaDaBusca ? { categoria: categoriaDaBusca } : {}),
+            ...(termoDaBusca ? { busca: termoDaBusca } : {}),
           },
         });
 
@@ -187,7 +212,7 @@ function RoteiroDetalhes() {
     return () => {
       ativo = false;
     };
-  }, [roteiroCarregado, buscaPronta, cidadeConsultada, categoriaDaBusca]);
+  }, [roteiroCarregado, buscaPronta, cidadeConsultada, categoriaDaBusca, termoDaBusca]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch inicial ao montar o componente, padrao recomendado pelo React
@@ -250,15 +275,31 @@ function RoteiroDetalhes() {
     }
   }
 
-  // Ponto cadastrado, atividade livre ("Rolê pelo centro") ou onde dormir (hotel do banco ou texto).
+  function limparCampoDoPonto() {
+    setIdPontoSelecionado("");
+    setTextoDoPonto("");
+    setBuscaDoPonto("");
+    setBuscaConsultada("");
+    setUsandoTexto(false);
+    setPosicaoNova(null);
+  }
+
+  // Na aba de ponto turístico as hospedagens não entram na lista.
+  const pontosDaLista =
+    tipoNovaParada === "ponto" ? pontosDisponiveis.filter((ponto) => ponto.categoria !== "Hospedagem") : pontosDisponiveis;
+
+  // Ponto cadastrado (ou um nome digitado), atividade livre ("Rolê pelo centro") ou onde dormir.
   async function aoAdicionarParada(evento: SyntheticEvent<HTMLFormElement>) {
     evento.preventDefault();
     setErroPonto(null);
 
     const titulo = tituloAtividade.trim();
 
-    if (tipoNovaParada === "ponto" && !idPontoSelecionado) {
-      setErroPonto("Selecione um ponto para adicionar.");
+    const nomeDoPonto = textoDoPonto.trim();
+    const pontoComNomeDigitado = tipoNovaParada === "ponto" && usandoTexto && nomeDoPonto !== "";
+
+    if (tipoNovaParada === "ponto" && !idPontoSelecionado && !pontoComNomeDigitado) {
+      setErroPonto(nomeDoPonto ? "Escolha um ponto da lista ou use o nome digitado." : "Selecione um ponto para adicionar.");
       return;
     }
 
@@ -272,28 +313,39 @@ function RoteiroDetalhes() {
       return;
     }
 
+    const parada: Record<string, unknown> =
+      idPontoSelecionado && tipoNovaParada !== "atividade"
+        ? { idPonto: Number(idPontoSelecionado) }
+        : { titulo: pontoComNomeDigitado ? nomeDoPonto : titulo };
+
+    if (tipoNovaParada === "pernoite") parada.pernoite = true;
+    if ((pontoComNomeDigitado || (tipoNovaParada === "pernoite" && !idPontoSelecionado)) && posicaoNova) {
+      parada.latitude = posicaoNova.latitude;
+      parada.longitude = posicaoNova.longitude;
+    }
+
+    await enviarParada(parada, () => {
+      limparCampoDoPonto();
+      setTituloAtividade("");
+    });
+  }
+
+  /** Grava a parada com o período, o dia e a observação escolhidos no formulário. */
+  async function enviarParada(parada: Record<string, unknown>, aoConcluir: () => void) {
     try {
       setEnviandoPonto(true);
+      setErroPonto(null);
 
-      const payload: Record<string, unknown> =
-        idPontoSelecionado && tipoNovaParada !== "atividade" ? { idPonto: Number(idPontoSelecionado) } : { titulo };
-
-      if (tipoNovaParada === "pernoite") payload.pernoite = true;
-      if (tipoNovaParada === "pernoite" && !idPontoSelecionado && posicaoNova) {
-        payload.latitude = posicaoNova.latitude;
-        payload.longitude = posicaoNova.longitude;
-      }
+      const payload = { ...parada };
       if (periodoNovo && tipoNovaParada !== "pernoite") payload.periodo = periodoNovo;
       if (diaDoNovoPonto) payload.dia = Number(diaDoNovoPonto);
       if (observacao.trim() !== "") payload.observacao = observacao.trim();
 
       await api.post(`/roteiros/${id}/itens`, payload);
 
-      setIdPontoSelecionado("");
-      setTituloAtividade("");
+      aoConcluir();
       setPeriodoNovo("");
       setObservacao("");
-      setPosicaoNova(null);
 
       await buscarRoteiro();
     } catch (err) {
@@ -302,6 +354,13 @@ function RoteiroDetalhes() {
     } finally {
       setEnviandoPonto(false);
     }
+  }
+
+  // Adicionar pelo cartão mantém a busca e o filtro, para escolher o próximo sem recomeçar.
+  function aoAdicionarPeloCartao(ponto: Ponto) {
+    void enviarParada({ idPonto: ponto.id }, () => {
+      if (idPontoSelecionado === String(ponto.id)) limparCampoDoPonto();
+    });
   }
 
   async function aoRemoverParada(item: ItemRoteiro) {
@@ -336,6 +395,8 @@ function RoteiroDetalhes() {
     : 1;
   const dias = agruparPorDia(itens, totalDias);
   const itensEmOrdem = dias.flatMap((grupo) => grupo.itens);
+  // Em que dia cada ponto cadastrado já está (o cartão dele não adiciona de novo).
+  const diaDeCadaPonto = new Map(itensEmOrdem.flatMap((item) => (item.idPonto ? [[item.idPonto, item.dia] as const] : [])));
   const quantidadeDeDias = dias.length;
   const todosRecolhidos = quantidadeDeDias > 0 && diasRecolhidos.length >= quantidadeDeDias;
 
@@ -1084,8 +1145,7 @@ function RoteiroDetalhes() {
                     aria-pressed={tipoNovaParada === tipo}
                     onClick={() => {
                       setTipoNovaParada(tipo);
-                      setIdPontoSelecionado("");
-                      setPosicaoNova(null);
+                      limparCampoDoPonto();
                       setErroPonto(null);
                     }}
                   >
@@ -1093,6 +1153,37 @@ function RoteiroDetalhes() {
                   </button>
                 ))}
               </div>
+
+              {tipoNovaParada === "ponto" && (
+                <div className="chips" role="group" aria-label="Filtrar pontos por categoria">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={categoriaDoPonto === ""}
+                    onClick={() => {
+                      setCategoriaDoPonto("");
+                      if (idPontoSelecionado) limparCampoDoPonto();
+                    }}
+                  >
+                    Todos
+                  </button>
+                  {CATEGORIAS_DE_VISITA.map((categoria) => (
+                    <button
+                      key={categoria}
+                      type="button"
+                      className="chip"
+                      aria-pressed={categoriaDoPonto === categoria}
+                      onClick={() => {
+                        setCategoriaDoPonto((atual) => (atual === categoria ? "" : categoria));
+                        if (idPontoSelecionado) limparCampoDoPonto();
+                      }}
+                    >
+                      <Icone nome={iconeDaCategoria(categoria)} />
+                      {categoria}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="form-grid">
                 {tipoNovaParada !== "atividade" && (
@@ -1103,19 +1194,19 @@ function RoteiroDetalhes() {
                       value={cidadeDaBusca}
                       onChange={(e) => {
                         setCidadeDaBusca(e.target.value);
-                        setIdPontoSelecionado("");
+                        if (idPontoSelecionado) limparCampoDoPonto();
                       }}
                       list="cidades-da-parada"
                       placeholder="Todas as cidades"
                     />
                     <SugestoesDeCidade id="cidades-da-parada" />
-                    {cidadeConsultada !== "" && cidadeConsultada === cidadeDaBusca.trim() && pontosDisponiveis.length === 0 && (
+                    {cidadeConsultada !== "" && cidadeConsultada === cidadeDaBusca.trim() && pontosDaLista.length === 0 && !termoDaBusca && !(tipoNovaParada === "ponto" && categoriaDoPonto) && (
                       <span className="field__hint">
                         Nenhum {tipoNovaParada === "pernoite" ? "lugar para dormir" : "ponto"} em {cidadeConsultada} nem
                         num raio de {RAIO_DOS_ARREDORES_KM} km. Escolha outra cidade.
                       </span>
                     )}
-                    {cidadeConsultada !== "" && pontosDisponiveis.length > 0 && (
+                    {cidadeConsultada !== "" && pontosDaLista.length > 0 && (
                       <span className="field__hint">
                         Pontos de {cidadeConsultada} e dos arredores (até {RAIO_DOS_ARREDORES_KM} km).
                       </span>
@@ -1123,18 +1214,43 @@ function RoteiroDetalhes() {
                   </label>
                 )}
 
-                {tipoNovaParada !== "atividade" && (
+                {tipoNovaParada === "ponto" && (
+                  <CampoPonto
+                    texto={textoDoPonto}
+                    pontos={pontosDaLista}
+                    resolvido={idPontoSelecionado !== "" || usandoTexto}
+                    aoDigitar={(texto) => {
+                      setTextoDoPonto(texto);
+                      setBuscaDoPonto(texto);
+                      setIdPontoSelecionado("");
+                      setUsandoTexto(false);
+                      setErroPonto(null);
+                    }}
+                    aoEscolher={(ponto) => {
+                      setIdPontoSelecionado(String(ponto.id));
+                      setTextoDoPonto(`${ponto.nome} - ${ponto.cidade}`);
+                      setBuscaDoPonto("");
+                      setUsandoTexto(false);
+                      setPosicaoNova(null);
+                      setErroPonto(null);
+                    }}
+                    aoUsarTexto={() => {
+                      setUsandoTexto(true);
+                      setErroPonto(null);
+                    }}
+                  />
+                )}
+
+                {tipoNovaParada === "pernoite" && (
                   <label className="field">
-                    <span>{tipoNovaParada === "pernoite" ? "Hospedagem" : "Ponto turístico *"}</span>
+                    <span>Hospedagem</span>
                     <select
                       value={idPontoSelecionado}
                       onChange={(e) => setIdPontoSelecionado(e.target.value)}
-                      aria-label={tipoNovaParada === "pernoite" ? "Hospedagem" : "Ponto turístico *"}
+                      aria-label="Hospedagem"
                     >
-                      <option value="">
-                        {tipoNovaParada === "pernoite" ? "Outro lugar (escrever abaixo)" : "Selecione um ponto"}
-                      </option>
-                      {pontosDisponiveis.map((ponto) => (
+                      <option value="">Outro lugar (escrever abaixo)</option>
+                      {pontosDaLista.map((ponto) => (
                         <option key={ponto.id} value={ponto.id}>
                           {ponto.nome} - {ponto.cidade}
                         </option>
@@ -1158,8 +1274,13 @@ function RoteiroDetalhes() {
                   </label>
                 )}
 
-                {tipoNovaParada === "pernoite" && !idPontoSelecionado && (
-                  <LocalDaParada nome={tituloAtividade} cidade={cidadeDaBusca} posicao={posicaoNova} aoMudar={setPosicaoNova} />
+                {((tipoNovaParada === "pernoite" && !idPontoSelecionado) || (tipoNovaParada === "ponto" && usandoTexto)) && (
+                  <LocalDaParada
+                    nome={tipoNovaParada === "ponto" ? textoDoPonto.trim() : tituloAtividade}
+                    cidade={cidadeDaBusca}
+                    posicao={posicaoNova}
+                    aoMudar={setPosicaoNova}
+                  />
                 )}
 
                 {tipoNovaParada !== "pernoite" && (
@@ -1227,6 +1348,16 @@ function RoteiroDetalhes() {
                         : "Definir onde dormir"}
                 </button>
               </div>
+
+              {tipoNovaParada === "ponto" && (
+                <CartoesDePontos
+                  key={`${cidadeConsultada}|${categoriaDoPonto}|${termoDaBusca}`}
+                  pontos={pontosDaLista}
+                  noRoteiro={diaDeCadaPonto}
+                  enviando={enviandoPonto}
+                  aoAdicionar={aoAdicionarPeloCartao}
+                />
+              )}
             </form>
           </section>
           )}

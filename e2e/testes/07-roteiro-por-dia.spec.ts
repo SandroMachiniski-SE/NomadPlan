@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cadastrar } from "../suporte/ajudantes";
+import { cadastrar, escolherPonto } from "../suporte/ajudantes";
 
 const MUSEU = "Museu Nacional da Imigração E2E";
 const PARQUE = "Parque da Cidade E2E";
@@ -20,7 +20,7 @@ async function criarRoteiro(page: Page, nome: string, datas?: { inicio: string; 
 
 async function adicionar(page: Page, nome: string, dia?: string) {
   const cidade = nome === MIRANTE ? "Blumenau" : "Joinville";
-  await page.getByLabel("Ponto turístico *").selectOption({ label: `${nome} - ${cidade}` });
+  await escolherPonto(page, `${nome} - ${cidade}`);
 
   // O seletor de dia só existe quando o roteiro tem mais de um dia.
   const seletorDeDia = page.getByLabel("Dia da nova parada");

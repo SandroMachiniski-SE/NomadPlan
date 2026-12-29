@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cadastrar } from "../suporte/ajudantes";
+import { cadastrar, escolherPonto } from "../suporte/ajudantes";
 
 const MUSEU = "Museu Nacional da Imigração E2E";
 const PARQUE = "Parque da Cidade E2E";
@@ -13,13 +13,29 @@ async function criarRoteiro(page: Page, nome: string, cidade = "Joinville") {
 }
 
 async function adicionarPonto(page: Page, nomeDoPonto: string, observacao?: string) {
-  await page.getByLabel("Ponto turístico *").selectOption({ label: `${nomeDoPonto} - Joinville` });
+  await escolherPonto(page, `${nomeDoPonto} - Joinville`);
   if (observacao) await page.getByLabel(/Observação/).fill(observacao);
   await page.getByRole("button", { name: "Adicionar ponto" }).click();
   await expect(page.locator(".parada__card", { hasText: nomeDoPonto })).toBeVisible();
 }
 
 test.describe("roteiros", () => {
+  test("adiciona pelo cartão da cidade e por um nome que não está na lista", async ({ page }) => {
+    await cadastrar(page);
+    await criarRoteiro(page, "Joinville pelos cartões");
+
+    await page.getByRole("button", { name: `Adicionar: ${MUSEU}` }).click();
+    await expect(page.locator(".parada__card", { hasText: MUSEU })).toBeVisible();
+    // O cartão passa a mostrar que o ponto já entrou.
+    await expect(page.getByRole("button", { name: `No dia 1: ${MUSEU}` })).toBeDisabled();
+
+    const campo = page.getByRole("combobox", { name: "Ponto turístico *" });
+    await campo.fill("Mirante sem cadastro");
+    await page.getByRole("option", { name: "Usar “Mirante sem cadastro” como está" }).click();
+    await page.getByRole("button", { name: "Adicionar ponto" }).click();
+    await expect(page.locator(".parada__card", { hasText: "Mirante sem cadastro" })).toBeVisible();
+  });
+
   test("cria um roteiro, adiciona paradas, reordena e remove", async ({ page }) => {
     await cadastrar(page);
     await criarRoteiro(page, "Fim de semana em Joinville");
@@ -39,7 +55,7 @@ test.describe("roteiros", () => {
     await expect.poll(nomes).toEqual([PARQUE, MUSEU]);
 
     // O mesmo ponto não entra duas vezes.
-    await page.getByLabel("Ponto turístico *").selectOption({ label: `${MUSEU} - Joinville` });
+    await escolherPonto(page, `${MUSEU} - Joinville`);
     await page.getByRole("button", { name: "Adicionar ponto" }).click();
     await expect(page.getByRole("alert")).toContainText(/já/i);
 

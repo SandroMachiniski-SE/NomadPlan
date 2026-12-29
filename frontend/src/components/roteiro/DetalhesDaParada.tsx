@@ -42,7 +42,8 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false,
   const [erro, setErro] = useState<string | null>(null);
   const ehAtividade = item.ponto === null;
   // A hospedagem digitada (parada livre de pernoite) pode ter o lugar marcado no mapa.
-  const temLocal = ehAtividade && item.pernoite;
+  // Parada digitada: a hospedagem sempre pode ter local; o ponto digitado, quando já tem um marcado.
+  const temLocal = ehAtividade && (item.pernoite || (item.latitude != null && item.longitude != null));
 
   function abrir() {
     setObservacao(item.observacao ?? "");

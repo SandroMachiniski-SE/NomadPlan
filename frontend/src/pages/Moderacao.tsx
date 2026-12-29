@@ -249,6 +249,9 @@ function Moderacao() {
                 <span className="muted small">
                   {ponto.cidade} · responsável: {ponto.responsavel?.nome ?? "—"}
                 </span>
+                <Link to={`/pontos/${ponto.id}/editar`} className="small">
+                  Editar e enviar imagem
+                </Link>
               </div>
             </div>
 
