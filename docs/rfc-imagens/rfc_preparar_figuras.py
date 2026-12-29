@@ -15,7 +15,7 @@ CORTES = {
     "ponto": ("ponto.png", 0, 1120),
     "roteiro": ("roteiro.png", 0, 1780),
     "gerar": ("gerar.png", 0, 1500),
-    "cadastro_ponto": ("cadastro-ponto.png", 0, 1500),
+    "cadastro_ponto": ("cadastro-ponto.png", 0, 1650),
     "moderacao": ("moderacao.png", 0, 1300),
     "admin": ("admin.png", 0, 1500),
     "perfil": ("perfil-casa.png", 0, 1270),
