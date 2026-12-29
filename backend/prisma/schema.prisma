@@ -85,6 +85,7 @@ model Usuario {
   pontosSalvos        PontoSalvo[]
   colaboracoes        ColaboradorRoteiro[]
   convitesEnviados    ConviteRoteiro[]
+  publicacoes         Publicacao[]
 
   @@map("usuario")
 }
@@ -335,6 +336,7 @@ model Roteiro {
 
   municipioDeOrigem Municipio?      @relation(fields: [viagemOrigem], references: [codigoIbge])
   trechosEstrada    TrechoEstrada[]
+  publicacoes       Publicacao[]
 
   @@index([idUsuario])
   @@map("roteiro")
@@ -486,4 +488,35 @@ model ConviteRoteiro {
   @@unique([idRoteiro, email])
   @@index([email])
   @@map("convite_roteiro")
+}
+
+// Blog da página inicial: dicas e roteiros prontos, escritos pela moderação.
+enum TipoPublicacao {
+  DICA
+  ROTEIRO
+}
+
+model Publicacao {
+  id     Int            @id @default(autoincrement())
+  tipo   TipoPublicacao
+  titulo String
+  resumo String
+  texto  String
+
+  imagemUrl String? @map("imagem_url")
+  // Nulo enquanto é rascunho: só o que tem data de publicação aparece para o público.
+  publicadaEm DateTime? @map("publicada_em")
+
+  idAutor Int @map("id_autor")
+  // O roteiro anexado a um "roteiro pronto"; se ele for apagado, a publicação fica sem as paradas.
+  idRoteiro Int? @map("id_roteiro")
+
+  dataCriacao     DateTime @default(now()) @map("data_criacao")
+  dataAtualizacao DateTime @updatedAt @map("data_atualizacao")
+
+  autor   Usuario  @relation(fields: [idAutor], references: [id])
+  roteiro Roteiro? @relation(fields: [idRoteiro], references: [id], onDelete: SetNull)
+
+  @@index([publicadaEm])
+  @@map("publicacao")
 }

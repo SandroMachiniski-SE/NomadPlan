@@ -25,6 +25,8 @@ const Admin = lazy(() => import("./pages/Admin"));
 const Favoritos = lazy(() => import("./pages/Favoritos"));
 const Convites = lazy(() => import("./pages/Convites"));
 const Privacidade = lazy(() => import("./pages/Privacidade"));
+const Blog = lazy(() => import("./pages/Blog"));
+const Publicacao = lazy(() => import("./pages/Publicacao"));
 
 const PAPEIS_FERRAMENTAS = ["GESTOR", "MODERADOR", "ADMIN"] as const;
 const PAPEIS_MODERADORES = ["MODERADOR", "ADMIN"] as const;
@@ -44,6 +46,8 @@ function App() {
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/roteiros/publico/:slug" element={<RoteiroPublico />} />
           <Route path="/privacidade" element={<Privacidade />} />
+          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/:id" element={<Publicacao />} />
 
           <Route element={<RotaProtegida />}>
             <Route path="/roteiros" element={<Roteiros />} />

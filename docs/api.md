@@ -166,6 +166,24 @@ Cada uma tem `GET /` (itens pendentes), `POST /:id/aprovar` e `POST /:id/rejeita
 | GET | `/admin/metricas/uso?dias=` | moderação | Série diária de uso (`busca`, `roteiro_gerado`, `roteiro_criado`, `cadastro`, `login`, `avaliacao`, `ponto_cadastrado`, `ponto_salvo`). |
 | GET | `/admin/metricas/uso.csv?dias=` | moderação | A mesma série em CSV. |
 
+## Blog — `/publicacoes`
+
+Dicas e roteiros prontos da página inicial. Ler é público; escrever é da moderação (`MODERADOR` e `ADMIN`).
+
+| Método e caminho | Quem | O que faz |
+|---|---|---|
+| `GET /publicacoes` | público | As 60 publicadas mais novas, sem o texto |
+| `GET /publicacoes/:id` | público | Uma publicada, com o texto e as paradas do roteiro anexado |
+| `GET /publicacoes/moderacao` | moderação | Todas, inclusive rascunhos |
+| `POST /publicacoes` | moderação | Cria: `tipo` (`DICA` ou `ROTEIRO`), `titulo`, `resumo`, `texto`, `idRoteiro` (um roteiro de quem publica, obrigatório em `ROTEIRO`) e `publicada` |
+| `PATCH /publicacoes/:id` | moderação | Edita, publica ou volta para rascunho |
+| `DELETE /publicacoes/:id` | moderação | Exclui, junto com a imagem de capa |
+| `POST /publicacoes/:id/imagem` | moderação | Envia a capa (campo `imagem`; JPG, PNG ou WEBP até 5 MB) |
+| `POST /publicacoes/:id/usar` 🔒 | qualquer conta | Copia os dias e paradas para um roteiro novo de quem pediu |
+
+A leitura de um roteiro pronto mostra dias, paradas e observações. Notas, custos, orçamento e pontos que não estão
+publicados ficam de fora, tanto na leitura quanto na cópia.
+
 ## Arquivos enviados
 
 Imagens ficam em `UPLOADS_DIR` e são servidas em `GET /uploads/<pasta>/<arquivo>` (somente leitura).
