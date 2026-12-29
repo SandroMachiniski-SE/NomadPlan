@@ -188,7 +188,15 @@ describe("DetalhesDaParada: custo total do local ou por pessoa", () => {
       expect(chamadas.patch).toHaveBeenCalledWith("/roteiros/1/itens/7", expect.objectContaining({ latitude: null, longitude: null }));
     });
 
-    it("ponto cadastrado e atividade livre não ganham o mapa nem enviam posição", async () => {
+    it("um ponto digitado que já tem local marcado também pode ter o lugar movido", () => {
+      const digitado = item({ idPonto: null, ponto: null, titulo: "Mirante do Zé", latitude: -26.3, longitude: -48.8 });
+      render(<DetalhesDaParada idRoteiro={1} item={digitado} aoSalvar={vi.fn()} />);
+      abrir();
+
+      expect(screen.getByTestId("local").textContent).toBe("-26.3,-48.8");
+    });
+
+    it("ponto cadastrado e atividade livre sem local não ganham o mapa nem enviam posição", async () => {
       const { unmount } = render(<DetalhesDaParada idRoteiro={1} item={item()} aoSalvar={vi.fn()} />);
       abrir();
 

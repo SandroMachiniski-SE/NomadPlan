@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cadastrar } from "../suporte/ajudantes";
+import { cadastrar, escolherPonto } from "../suporte/ajudantes";
 
 // Roteiro como um caderno de viagem: atividades livres, período do dia, onde dormir e
 // viagem por mais de uma cidade.
@@ -21,7 +21,7 @@ test.describe("caderno de viagem", () => {
     await expect(page.locator(".parada--atividade", { hasText: "Rolê pelo centro histórico" })).toContainText("Manhã");
 
     await page.getByRole("button", { name: "Ponto turístico", exact: true }).click();
-    await page.getByLabel("Ponto turístico *").selectOption({ label: `${MUSEU} - Joinville` });
+    await escolherPonto(page, `${MUSEU} - Joinville`);
     await page.getByRole("button", { name: "Adicionar ponto" }).click();
     await expect(page.locator(".parada", { hasText: MUSEU })).toBeVisible();
 
