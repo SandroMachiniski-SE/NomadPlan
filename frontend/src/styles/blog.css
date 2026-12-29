@@ -1,0 +1,349 @@
+/* ============ Blog: dicas e roteiros prontos ============ */
+
+/* Vitrine da página inicial: a mais nova grande, duas menores ao lado. */
+.vitrine {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-auto-rows: 13rem;
+  gap: 1rem;
+}
+
+.vitrine .publicacao--destaque {
+  grid-row: span 2;
+}
+
+.vitrine[data-quantidade="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vitrine[data-quantidade="2"] {
+  grid-auto-rows: 22rem;
+}
+
+.vitrine[data-quantidade="2"] .publicacao--destaque {
+  grid-row: auto;
+}
+
+/* Página do blog: todas do mesmo tamanho. */
+.vitrine--grade {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-auto-rows: 23rem;
+}
+
+/* Cartão: a capa ocupa tudo e o texto fica sobre ela, com fundo escurecido embaixo. */
+.publicacao,
+.publicacao-cabecalho {
+  --capa-a: #1a8794;
+  --capa-b: #04303a;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(150deg, var(--capa-a), var(--capa-b));
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.publicacao[data-tipo="DICA"],
+.publicacao-cabecalho[data-tipo="DICA"] {
+  --capa-a: #de6b48;
+  --capa-b: #5a200f;
+}
+
+.publicacao {
+  align-items: flex-end;
+  text-decoration: none;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.publicacao:hover {
+  color: #ffffff;
+  text-decoration: none;
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.publicacao:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.publicacao__capa {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.publicacao:hover .publicacao__capa {
+  transform: scale(1.05);
+}
+
+.publicacao::after,
+.publicacao-cabecalho::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgba(3, 26, 32, 0) 20%, rgba(3, 26, 32, 0.9) 100%);
+}
+
+/* Sem foto: um desenho grande no canto faz as vezes da capa. */
+.publicacao__marca {
+  position: absolute;
+  top: -1.5rem;
+  right: -1.5rem;
+  z-index: -2;
+  width: 11rem;
+  height: 11rem;
+  opacity: 0.2;
+}
+
+.publicacao__tipo {
+  position: absolute;
+  top: 0.9rem;
+  left: 0.9rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0a2f37;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.publicacao__texto {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 1.1rem 1.2rem;
+}
+
+.publicacao__titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-display, inherit);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.publicacao--destaque .publicacao__titulo {
+  font-size: 1.85rem;
+}
+
+.publicacao__resumo {
+  display: -webkit-box;
+  overflow: hidden;
+  opacity: 0.92;
+  font-size: 0.92rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Nos cartões menores da vitrine só cabem o título e a duração. */
+.vitrine:not(.vitrine--grade) .publicacao:not(.publicacao--destaque) .publicacao__resumo {
+  display: none;
+}
+
+.publicacao__medida {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* O caminho do roteiro: um marco por dia, ligados por um tracejado. */
+.publicacao__rota {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: 0.25rem;
+}
+
+.publicacao__marco {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--coral-500);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.publicacao__marco + .publicacao__marco::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 2px);
+  width: 1.1rem;
+  border-top: 2px dashed var(--coral-300);
+}
+
+.publicacao__resto {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 44rem) {
+  .vitrine,
+  .vitrine[data-quantidade] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 17rem;
+  }
+
+  .vitrine .publicacao--destaque {
+    grid-row: auto;
+  }
+
+  .publicacao--destaque .publicacao__titulo {
+    font-size: 1.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .publicacao,
+  .publicacao__capa {
+    transition: none;
+  }
+
+  .publicacao:hover,
+  .publicacao:hover .publicacao__capa {
+    transform: none;
+  }
+}
+
+/* Leitura de uma publicação */
+.publicacao-pagina {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 52rem;
+}
+
+.publicacao-cabecalho {
+  align-items: flex-end;
+  min-height: 20rem;
+}
+
+.publicacao-cabecalho .publicacao__tipo {
+  position: static;
+  justify-self: start;
+}
+
+.publicacao-cabecalho__texto {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.5rem;
+}
+
+.publicacao-cabecalho__texto h1,
+.publicacao-cabecalho__texto p {
+  margin: 0;
+  color: #ffffff;
+}
+
+.publicacao-texto {
+  display: grid;
+  gap: 1rem;
+  max-width: 68ch;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.publicacao-texto p,
+.publicacao-texto h2 {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.publicacao-texto h2 {
+  margin-top: 0.5rem;
+  font-size: 1.35rem;
+}
+
+.publicacao-dias {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.publicacao-dia {
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 3px dashed var(--accent);
+}
+
+.publicacao-dia h3 {
+  margin: 0 0 0.5rem;
+}
+
+.publicacao-dia ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.publicacao-dia p {
+  margin: 0.1rem 0 0;
+}
+
+/* Editor no menu Moderação */
+.painel-blog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.painel-blog__lista {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.painel-blog__lista ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-blog__lista li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.painel-blog__lista li button[aria-current="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.painel-blog__editor {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (max-width: 52rem) {
+  .painel-blog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

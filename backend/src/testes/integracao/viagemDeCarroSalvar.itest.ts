@@ -45,16 +45,16 @@ describe("salvar e ler a viagem de carro", () => {
     await servidor.fechar();
   });
 
-  /** Gera Joinville → Brasília (4 dias) e monta o pedido de salvamento como o front faz. */
+  /** Gera Joinville → Brasília (7 dias no total: 3 de estrada e 4 na cidade) e monta o pedido de salvamento como o front faz. */
   async function gerarEMontar(
     hotelDaNoite1 = true,
-    { dias = 4, comVolta = false, combustivel = {} as { consumoKmPorLitro?: number; precoLitroCentavos?: number } } = {},
+    { dias = 7, horas = 6, comVolta = false, combustivel = {} as { consumoKmPorLitro?: number; precoLitroCentavos?: number } } = {},
   ) {
     const gerado = await api("POST", "/roteiros/gerar", {
       token,
       json: {
         etapas: [{ cidade: "Brasília, DF", dias }],
-        horasDisponiveis: 6,
+        horasDisponiveis: horas,
         dataHoraInicio: INICIO,
         viagemDeCarro: { comVolta, ...combustivel },
       },
@@ -81,7 +81,7 @@ describe("salvar e ler a viagem de carro", () => {
         viagemDeCarro: {
           origem: JOINVILLE.codigoIbge,
           etapas: [{ codigoIbge: 5300108, dias }],
-          horasDisponiveis: 6,
+          horasDisponiveis: horas,
           kmPorDia: 500,
           comVolta,
           ...combustivel,
@@ -141,7 +141,7 @@ describe("salvar e ler a viagem de carro", () => {
 
   it("salvar com volta grava os trechos de todas as pernas", async () => {
     viagem.naEstrada(JOINVILLE, () => ({ corpo: estradaReta(1501) }));
-    const { pedido } = await gerarEMontar(false, { dias: 2, comVolta: true });
+    const { pedido } = await gerarEMontar(false, { dias: 8, comVolta: true });
 
     const r = await salvar(pedido);
     assert.equal(r.status, 201, JSON.stringify(r.corpo));
@@ -219,7 +219,7 @@ describe("salvar e ler a viagem de carro", () => {
     const escolhas = [{ perna: 0, noite: 1, codigoIbge: 5300108 }];
     const gerado = await api("POST", "/roteiros/gerar", {
       token,
-      json: { etapas: [{ cidade: "Brasília, DF", dias: 1 }], horasDisponiveis: 6, dataHoraInicio: INICIO, viagemDeCarro: { escolhas } },
+      json: { etapas: [{ cidade: "Brasília, DF", dias: 2 }], horasDisponiveis: 6, dataHoraInicio: INICIO, viagemDeCarro: { escolhas } },
     });
     assert.equal(gerado.status, 200, JSON.stringify(gerado.corpo));
     assert.equal(gerado.corpo.viagemDeCarro.pernas[0].trechos.length, 1);
@@ -229,7 +229,7 @@ describe("salvar e ler a viagem de carro", () => {
       pontos: gerado.corpo.pontos.map((p: { id: number; dia: number }) => ({ idPonto: p.id, dia: p.dia })),
       viagemDeCarro: {
         origem: JOINVILLE.codigoIbge,
-        etapas: [{ codigoIbge: 5300108, dias: 1 }],
+        etapas: [{ codigoIbge: 5300108, dias: 2 }],
         horasDisponiveis: 6,
         kmPorDia: 500,
         comVolta: false,
@@ -268,9 +268,12 @@ describe("salvar e ler a viagem de carro", () => {
   });
 
   it("salvar com horas de passeio diferentes das da geração, que mudam os dias, dá 409", async () => {
-    const { pedido } = await gerarEMontar(false);
-    // Com 9 h, a chegada de ~500 km (~6h15) é descontada do 1º dia em Brasília e tudo anda um dia.
-    pedido.viagemDeCarro.horasDisponiveis = 9;
+    // Com 9 h, a chegada de ~500 km (~6h15) é descontada do 1º dia em Brasília: a estrada ocupa 2
+    // dias e a cidade começa no dia 3 (as paradas do dia 3 existem).
+    const { pedido } = await gerarEMontar(false, { horas: 9 });
+    assert.ok(pedido.pontos.some((p: { dia: number }) => p.dia === 3), "a geração com 9 h usa o dia 3");
+    // Com 6 h, a chegada vira um dia só de estrada e a cidade começa no dia 4: o dia 3 não existe mais.
+    pedido.viagemDeCarro.horasDisponiveis = 6;
 
     const r = await salvar(pedido);
 

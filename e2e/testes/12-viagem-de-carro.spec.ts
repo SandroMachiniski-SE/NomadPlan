@@ -15,6 +15,7 @@ async function cadastrarEmJoinville(page: Page) {
   await expect(page.getByText("Perfil atualizado com sucesso.")).toBeVisible();
 }
 
+// "dias" é o total da viagem, estrada incluída: Joinville a Brasília são 3 dias só de ida.
 async function gerarDeCarro(page: Page, cidade: string, dias: number, { comVolta = false } = {}) {
   await page.goto("/roteiros/gerar");
   await page.getByLabel("Cidade *").fill(cidade);
@@ -102,7 +103,7 @@ test.describe("viagem de carro", () => {
 
   test("trocar a cidade de uma noite limpa o hotel escolhido e o roteiro ainda salva", async ({ page }) => {
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Brasília", 2);
+    await gerarDeCarro(page, "Brasília", 5);
 
     const hotel = page.locator(".pernoite-estrada select").first();
     await hotel.selectOption({ index: 1 });
@@ -118,7 +119,7 @@ test.describe("viagem de carro", () => {
 
   test("decisão de chegada vem marcada em dormir no caminho, sem passar do limite", async ({ page }) => {
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Goiânia", 1);
+    await gerarDeCarro(page, "Goiânia", 5);
 
     await expect(page.getByLabel(/^Dormir no caminho e chegar amanhã/)).toBeChecked();
     await expect(page.getByLabel(/^Esticar e chegar hoje/)).not.toBeChecked();
@@ -126,7 +127,7 @@ test.describe("viagem de carro", () => {
 
   test("viagem com volta mostra a estrada de volta e chega em casa", async ({ page }) => {
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Brasília", 2, { comVolta: true });
+    await gerarDeCarro(page, "Brasília", 9, { comVolta: true });
 
     await expect(cabecalhoDoDia1(page)).toBeVisible();
     // Ida nos dias 1 a 3, Brasília nos dias 4 e 5, volta do 6 ao 9 terminando em casa: no fim da volta
@@ -148,6 +149,7 @@ test.describe("viagem de carro", () => {
 
     await page.goto("/roteiros/gerar");
     await page.getByLabel("Cidade *").fill("Brasília");
+    await page.getByLabel("Dias", { exact: true }).fill("5");
     await page.getByLabel("Vou de carro saindo de casa").check();
     await expect(page.getByLabel("Consumo do carro (km/l)")).toHaveValue("12");
     await expect(page.getByText("Informe o consumo e o preço do litro para estimar o combustível")).toBeVisible();
@@ -167,6 +169,7 @@ test.describe("viagem de carro", () => {
     await cadastrarEmJoinville(page);
     await page.goto("/roteiros/gerar");
     await page.getByLabel("Cidade *").fill("Brasília");
+    await page.getByLabel("Dias", { exact: true }).fill("5");
     await page.getByLabel("Vou de carro saindo de casa").check();
     await page.getByLabel("Alvo por dia (km)").fill("500,4");
     await page.getByLabel("Consumo do carro (km/l)").fill("12");
@@ -202,7 +205,7 @@ test.describe("viagem de carro", () => {
 
   test("mudar a decisão de chegada não deixa um hotel que já não vale e o roteiro salva", async ({ page }) => {
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Goiânia", 1);
+    await gerarDeCarro(page, "Goiânia", 5);
     const hotel = page.locator(".pernoite-estrada select").first();
     await hotel.selectOption({ index: 1 });
 
@@ -280,7 +283,7 @@ test.describe("no caminho: sugestões do gosto e o pernoite que a pessoa decide"
     await cadastrarEmJoinville(page);
     await page.goto("/roteiros/gerar");
     await page.getByLabel("Cidade *").fill("Brasília");
-    await page.getByLabel("Dias", { exact: true }).fill("1");
+    await page.getByLabel("Dias", { exact: true }).fill("4");
     await page.getByRole("button", { name: "Natureza", exact: true }).click();
     await page.getByLabel("Vou de carro saindo de casa").check();
     await page.getByRole("button", { name: "Gerar roteiro" }).click();
@@ -298,7 +301,7 @@ test.describe("no caminho: sugestões do gosto e o pernoite que a pessoa decide"
 
   test("descartar a sugestão de pernoite mantém a viagem e o roteiro salvo marca o pernoite no caminho", async ({ page }) => {
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Brasília", 1);
+    await gerarDeCarro(page, "Brasília", 4);
 
     await page.getByRole("button", { name: "Descartar sugestão de pernoite" }).first().click();
     await expect(page.getByText(/Sugestão de pernoite descartada/)).toBeVisible();
@@ -332,7 +335,7 @@ test.describe("no caminho: sugestões do gosto e o pernoite que a pessoa decide"
       await rota.fulfill({ response: resposta, json: corpo });
     });
     await cadastrarEmJoinville(page);
-    await gerarDeCarro(page, "Brasília", 1);
+    await gerarDeCarro(page, "Brasília", 4);
 
     const aceitar = page.getByRole("button", { name: "Aceitar seguir até Brasília" });
     await expect(aceitar).toBeVisible();

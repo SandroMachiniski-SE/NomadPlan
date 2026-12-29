@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cadastrar } from "../suporte/ajudantes";
+import { cadastrar, escolherPonto } from "../suporte/ajudantes";
 
 const MUSEU = "Museu Nacional da Imigração E2E";
 const PARQUE = "Parque da Cidade E2E";
@@ -11,7 +11,7 @@ async function roteiroComParadas(page: Page, nome: string, paradas: string[]) {
   await expect(page).toHaveURL(/\/roteiros\/\d+$/);
 
   for (const parada of paradas) {
-    await page.getByLabel("Ponto turístico *").selectOption({ label: `${parada} - Joinville` });
+    await escolherPonto(page, `${parada} - Joinville`);
     await page.getByRole("button", { name: "Adicionar ponto" }).click();
     await expect(page.locator(".parada__card", { hasText: parada })).toBeVisible();
   }

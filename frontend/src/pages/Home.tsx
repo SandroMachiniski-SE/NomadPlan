@@ -15,6 +15,7 @@ import {
 import MapaCarregavel from "../components/MapaCarregavel";
 import type { AreaDoMapa } from "../components/MapaPontos";
 import EscolherCidade from "../components/EscolherCidade";
+import SecaoDoBlog from "../components/blog/SecaoDoBlog";
 import PontoCard from "../components/PontoCard";
 import Icone from "../components/Icone";
 import SugestoesDeCidade from "../components/SugestoesDeCidade";
@@ -508,6 +509,8 @@ function Home() {
             </div>
           </section>
         )}
+
+        {!buscou && <SecaoDoBlog />}
 
         {buscou && (
           <section className="section resultados" aria-live="polite" ref={resultadosRef}>

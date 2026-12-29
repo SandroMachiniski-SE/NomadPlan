@@ -55,7 +55,9 @@ async function main() {
   const plano = await planejarViagemDeCarro(
     {
       origem,
-      etapas: [{ ...destino, dias: 1 }],
+      // Só a estrada interessa aqui: com os dias como total da viagem, 60 sobra para qualquer rota e
+      // a conta tira os que não couberem.
+      etapas: [{ ...destino, dias: 60 }],
       kmPorDia: argumentos.km,
       horasPorDia: null,
       comVolta: true,

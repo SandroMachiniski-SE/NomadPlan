@@ -11,6 +11,7 @@ import type {
 import { extrairMensagemErro } from "../utils/erro";
 import Icone from "../components/Icone";
 import Estrelas from "../components/Estrelas";
+import PainelDoBlog from "../components/blog/PainelDoBlog";
 import { urlDoArquivo } from "../services/api";
 
 const ROTULO_CAMPO: Record<string, string> = {
@@ -49,6 +50,7 @@ function Moderacao() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [processandoId, setProcessandoId] = useState<string | null>(null);
+  const [aba, setAba] = useState<"filas" | "blog">("filas");
 
   const carregarTudo = useCallback(async () => {
     try {
@@ -211,149 +213,164 @@ function Moderacao() {
         </div>
       </div>
 
-      {erro && (
-        <div className="alert alert--error" role="alert">
-          <Icone nome="alerta" />
-          <p>{erro}</p>
-        </div>
-      )}
-
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat__value">{pontos.length}</div>
-          <div className="stat__label">Pontos para publicar</div>
-        </div>
-        <div className="stat">
-          <div className="stat__value">{sugestoes.length}</div>
-          <div className="stat__label">Sugestões de edição</div>
-        </div>
-        <div className="stat">
-          <div className="stat__value">{verificacoes.length}</div>
-          <div className="stat__label">Selos solicitados</div>
-        </div>
-        <div className="stat">
-          <div className="stat__value">{avaliacoes.length}</div>
-          <div className="stat__label">Avaliações pendentes</div>
-        </div>
+      <div className="segmented" role="group" aria-label="Área da moderação">
+        <button type="button" aria-pressed={aba === "filas"} onClick={() => setAba("filas")}>
+          Filas de revisão
+        </button>
+        <button type="button" aria-pressed={aba === "blog"} onClick={() => setAba("blog")}>
+          Blog
+        </button>
       </div>
 
-      <FilaModeracao titulo="Pontos aguardando publicação" quantidade={pontos.length} vazio="Nenhum ponto pendente.">
-        {pontos.map((ponto) => (
-          <article key={ponto.id} className="card card--pad fila-item">
-            <div className="stack stack--sm">
-              <h3>
-                <Link to={`/pontos/${ponto.id}`}>{ponto.nome}</Link>
-              </h3>
-              <div className="cluster">
-                <span className="badge badge--primary">{ponto.categoria}</span>
-                <span className="muted small">
-                  {ponto.cidade} · responsável: {ponto.responsavel?.nome ?? "—"}
-                </span>
-                <Link to={`/pontos/${ponto.id}/editar`} className="small">
-                  Editar e enviar imagem
-                </Link>
-              </div>
+      {aba === "blog" ? (
+        <PainelDoBlog />
+      ) : (
+        <>
+          {erro && (
+            <div className="alert alert--error" role="alert">
+              <Icone nome="alerta" />
+              <p>{erro}</p>
             </div>
+          )}
 
-            <AcoesModeracao
-              desabilitado={processandoId === `ponto-${ponto.id}`}
-              aoAprovar={() => aprovarPonto(ponto.id)}
-              aoRejeitar={() => rejeitarPonto(ponto.id)}
-            />
-          </article>
-        ))}
-      </FilaModeracao>
-
-      <FilaModeracao titulo="Sugestões de edição" quantidade={sugestoes.length} vazio="Nenhuma sugestão pendente.">
-        {sugestoes.map((sugestao) => (
-          <article key={sugestao.id} className="card card--pad fila-item">
-            <div className="stack stack--sm">
-              <h3>
-                {sugestao.ponto?.nome} <span className="muted small">({sugestao.ponto?.cidade})</span>
-              </h3>
-              <EtiquetaRetencao motivo={sugestao.motivoRetencao} />
-              <p className="muted small">
-                Sugerido por {sugestao.autor?.nome}
-                {sugestao.mensagem ? ` — "${sugestao.mensagem}"` : ""}
-              </p>
-              <ul className="fila-item__campos">
-                {Object.entries(sugestao.camposPropostos).map(([campo, valor]) => (
-                  <li key={campo}>
-                    <strong>{ROTULO_CAMPO[campo] ?? campo}:</strong> {valor}
-                  </li>
-                ))}
-              </ul>
+          <div className="stat-grid">
+            <div className="stat">
+              <div className="stat__value">{pontos.length}</div>
+              <div className="stat__label">Pontos para publicar</div>
             </div>
-
-            <AcoesModeracao
-              desabilitado={processandoId === `sugestao-${sugestao.id}`}
-              aoAprovar={() => aprovarSugestao(sugestao.id)}
-              aoRejeitar={() => rejeitarSugestao(sugestao.id)}
-            />
-          </article>
-        ))}
-      </FilaModeracao>
-
-      <FilaModeracao
-        titulo="Solicitações de selo verificado"
-        quantidade={verificacoes.length}
-        vazio="Nenhuma solicitação pendente."
-      >
-        {verificacoes.map((solicitacao) => (
-          <article key={solicitacao.id} className="card card--pad fila-item">
-            <div className="stack stack--sm">
-              <h3>
-                {solicitacao.ponto?.nome}{" "}
-                <span className="muted small">({solicitacao.ponto?.cidade})</span>
-              </h3>
-              <p className="muted small">
-                Solicitado por {solicitacao.solicitante?.nome}
-                {solicitacao.comprovacao ? ` — comprovação: ${solicitacao.comprovacao}` : ""}
-              </p>
+            <div className="stat">
+              <div className="stat__value">{sugestoes.length}</div>
+              <div className="stat__label">Sugestões de edição</div>
             </div>
-
-            <AcoesModeracao
-              desabilitado={processandoId === `verificacao-${solicitacao.id}`}
-              aoAprovar={() => aprovarVerificacao(solicitacao.id)}
-              aoRejeitar={() => rejeitarVerificacao(solicitacao.id)}
-            />
-          </article>
-        ))}
-      </FilaModeracao>
-
-      <FilaModeracao titulo="Avaliações pendentes" quantidade={avaliacoes.length} vazio="Nenhuma avaliação pendente.">
-        {avaliacoes.map((avaliacao) => (
-          <article key={avaliacao.id} className="card card--pad fila-item">
-            <div className="stack stack--sm">
-              <h3>
-                {avaliacao.ponto?.nome} <span className="muted small">({avaliacao.ponto?.cidade})</span>
-              </h3>
-              <Estrelas nota={avaliacao.nota} />
-              <EtiquetaRetencao motivo={avaliacao.motivoRetencao} />
-              <p className="muted small">
-                Por {avaliacao.autor?.nome}
-                {avaliacao.comentario ? ` — "${avaliacao.comentario}"` : ""}
-              </p>
-              {avaliacao.fotoUrl && (
-                <a href={urlDoArquivo(avaliacao.fotoUrl)} target="_blank" rel="noreferrer">
-                  <img
-                    className="avaliacao__foto"
-                    src={urlDoArquivo(avaliacao.fotoUrl)}
-                    alt={`Foto enviada por ${avaliacao.autor?.nome ?? "um usuário"}`}
-                    loading="lazy"
-                  />
-                </a>
-              )}
+            <div className="stat">
+              <div className="stat__value">{verificacoes.length}</div>
+              <div className="stat__label">Selos solicitados</div>
             </div>
+            <div className="stat">
+              <div className="stat__value">{avaliacoes.length}</div>
+              <div className="stat__label">Avaliações pendentes</div>
+            </div>
+          </div>
 
-            <AcoesModeracao
-              desabilitado={processandoId === `avaliacao-${avaliacao.id}`}
-              aoAprovar={() => aprovarAvaliacao(avaliacao.id)}
-              aoRejeitar={() => rejeitarAvaliacao(avaliacao.id)}
-            />
-          </article>
-        ))}
-      </FilaModeracao>
+          <FilaModeracao titulo="Pontos aguardando publicação" quantidade={pontos.length} vazio="Nenhum ponto pendente.">
+            {pontos.map((ponto) => (
+              <article key={ponto.id} className="card card--pad fila-item">
+                <div className="stack stack--sm">
+                  <h3>
+                    <Link to={`/pontos/${ponto.id}`}>{ponto.nome}</Link>
+                  </h3>
+                  <div className="cluster">
+                    <span className="badge badge--primary">{ponto.categoria}</span>
+                    <span className="muted small">
+                      {ponto.cidade} · responsável: {ponto.responsavel?.nome ?? "—"}
+                    </span>
+                    <Link to={`/pontos/${ponto.id}/editar`} className="small">
+                      Editar e enviar imagem
+                    </Link>
+                  </div>
+                </div>
+
+                <AcoesModeracao
+                  desabilitado={processandoId === `ponto-${ponto.id}`}
+                  aoAprovar={() => aprovarPonto(ponto.id)}
+                  aoRejeitar={() => rejeitarPonto(ponto.id)}
+                />
+              </article>
+            ))}
+          </FilaModeracao>
+
+          <FilaModeracao titulo="Sugestões de edição" quantidade={sugestoes.length} vazio="Nenhuma sugestão pendente.">
+            {sugestoes.map((sugestao) => (
+              <article key={sugestao.id} className="card card--pad fila-item">
+                <div className="stack stack--sm">
+                  <h3>
+                    {sugestao.ponto?.nome} <span className="muted small">({sugestao.ponto?.cidade})</span>
+                  </h3>
+                  <EtiquetaRetencao motivo={sugestao.motivoRetencao} />
+                  <p className="muted small">
+                    Sugerido por {sugestao.autor?.nome}
+                    {sugestao.mensagem ? ` — "${sugestao.mensagem}"` : ""}
+                  </p>
+                  <ul className="fila-item__campos">
+                    {Object.entries(sugestao.camposPropostos).map(([campo, valor]) => (
+                      <li key={campo}>
+                        <strong>{ROTULO_CAMPO[campo] ?? campo}:</strong> {valor}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <AcoesModeracao
+                  desabilitado={processandoId === `sugestao-${sugestao.id}`}
+                  aoAprovar={() => aprovarSugestao(sugestao.id)}
+                  aoRejeitar={() => rejeitarSugestao(sugestao.id)}
+                />
+              </article>
+            ))}
+          </FilaModeracao>
+
+          <FilaModeracao
+            titulo="Solicitações de selo verificado"
+            quantidade={verificacoes.length}
+            vazio="Nenhuma solicitação pendente."
+          >
+            {verificacoes.map((solicitacao) => (
+              <article key={solicitacao.id} className="card card--pad fila-item">
+                <div className="stack stack--sm">
+                  <h3>
+                    {solicitacao.ponto?.nome}{" "}
+                    <span className="muted small">({solicitacao.ponto?.cidade})</span>
+                  </h3>
+                  <p className="muted small">
+                    Solicitado por {solicitacao.solicitante?.nome}
+                    {solicitacao.comprovacao ? ` — comprovação: ${solicitacao.comprovacao}` : ""}
+                  </p>
+                </div>
+
+                <AcoesModeracao
+                  desabilitado={processandoId === `verificacao-${solicitacao.id}`}
+                  aoAprovar={() => aprovarVerificacao(solicitacao.id)}
+                  aoRejeitar={() => rejeitarVerificacao(solicitacao.id)}
+                />
+              </article>
+            ))}
+          </FilaModeracao>
+
+          <FilaModeracao titulo="Avaliações pendentes" quantidade={avaliacoes.length} vazio="Nenhuma avaliação pendente.">
+            {avaliacoes.map((avaliacao) => (
+              <article key={avaliacao.id} className="card card--pad fila-item">
+                <div className="stack stack--sm">
+                  <h3>
+                    {avaliacao.ponto?.nome} <span className="muted small">({avaliacao.ponto?.cidade})</span>
+                  </h3>
+                  <Estrelas nota={avaliacao.nota} />
+                  <EtiquetaRetencao motivo={avaliacao.motivoRetencao} />
+                  <p className="muted small">
+                    Por {avaliacao.autor?.nome}
+                    {avaliacao.comentario ? ` — "${avaliacao.comentario}"` : ""}
+                  </p>
+                  {avaliacao.fotoUrl && (
+                    <a href={urlDoArquivo(avaliacao.fotoUrl)} target="_blank" rel="noreferrer">
+                      <img
+                        className="avaliacao__foto"
+                        src={urlDoArquivo(avaliacao.fotoUrl)}
+                        alt={`Foto enviada por ${avaliacao.autor?.nome ?? "um usuário"}`}
+                        loading="lazy"
+                      />
+                    </a>
+                  )}
+                </div>
+
+                <AcoesModeracao
+                  desabilitado={processandoId === `avaliacao-${avaliacao.id}`}
+                  aoAprovar={() => aprovarAvaliacao(avaliacao.id)}
+                  aoRejeitar={() => rejeitarAvaliacao(avaliacao.id)}
+                />
+              </article>
+            ))}
+          </FilaModeracao>
+        </>
+      )}
     </div>
   );
 }
