@@ -168,7 +168,7 @@ type RoteiroComViagem = {
   viagemVolta: boolean | null;
   consumoKmPorLitro: Prisma.Decimal | null;
   precoLitroCentavos: number | null;
-  municipioDeOrigem: { codigoIbge: number; nome: string; uf: string } | null;
+  municipioDeOrigem: { codigoIbge: number; nome: string; uf: string | null } | null;
 };
 
 const numero = (valor: Prisma.Decimal | null) => (valor === null ? null : Number(valor));

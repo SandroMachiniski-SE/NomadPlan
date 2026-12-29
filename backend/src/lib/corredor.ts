@@ -34,7 +34,7 @@ export async function candidatosDaRota(idRota: number, excluir: number[]): Promi
              ST_LineLocatePoint(rota.tracado, m.geom::geometry) AS fracao,
              ST_Distance(m.geom, rota.tracado::geography) / 1000 AS desvio_km
       FROM municipio m, rota
-      WHERE ST_DWithin(m.geom, rota.tracado::geography, ${CORREDOR_KM * 1000})
+      WHERE m.pais = 'BR' AND ST_DWithin(m.geom, rota.tracado::geography, ${CORREDOR_KM * 1000})
         AND m.codigo_ibge <> ALL(${excluir}::int[])
     )
     SELECT perto.codigo_ibge AS "codigoIbge", perto.nome AS cidade, perto.uf, perto.latitude, perto.longitude,

@@ -41,6 +41,7 @@ Banco PostgreSQL 16 com a extensão PostGIS. O esquema é definido em `backend/p
 | --- | --- | --- |
 | `id` | serial, PK | |
 | `nome`, `categoria`, `cidade` | texto | Obrigatórios. |
+| `codigo_municipio` | inteiro, FK → `municipio` | A cidade exata do ponto: entre as de mesmo nome que `cidade`, a de sede mais próxima das coordenadas (até 300 km). Nulo quando não dá para ter certeza. Calculado pelo sistema a cada cadastro, edição ou importação; ainda não muda buscas nem roteiros. |
 | `descricao`, `endereco`, `faixa_preco`, `acessibilidade`, `site_oficial`, `telefone_contato`, `imagem_url` | texto | Opcionais. `acessibilidade` é texto livre, interpretado por palavras-chave nas preferências do perfil. |
 | `horario_funcionamento` | texto | Ex.: `Seg-Sex 9h-18h; Sáb 9h-13h`, `Todos os dias, 24h`. Interpretado pelo filtro "aberto agora" e pelo gerador de roteiros. |
 | `latitude`, `longitude` | decimal | WGS84. |
@@ -58,7 +59,7 @@ Banco PostgreSQL 16 com a extensão PostGIS. O esquema é definido em `backend/p
 | `imagem_credito`, `imagem_fonte` | texto | Autor, licença e página de origem da foto quando ela veio do Wikimedia Commons (a licença exige o crédito junto da imagem). Apagados quando alguém envia uma foto própria. |
 | `data_criacao`, `data_atualizacao` | timestamp | |
 
-Índices: `cidade`, `categoria`, `status`, `id_osm` (único), `geom` (GiST).
+Índices: `cidade`, `codigo_municipio`, `categoria`, `status`, `id_osm` (único), `geom` (GiST).
 
 ### `avaliacao`
 
@@ -88,6 +89,8 @@ Um trecho dirigido da viagem de carro de um roteiro salvo: um dia só de estrada
 ### `municipio`
 
 Os 5.571 municípios do IBGE (`npm run municipios:importar`, de `backend/prisma/dados/municipios.json`; fonte: kelvins/municipios-brasileiros, MIT, a partir do IBGE). `codigo_ibge` (PK), `nome`, `nome_normalizado` (sem acento, para a busca), `uf`, `latitude`, `longitude` (sede), `geom` (gerada, GIST), `resumo_osm` (JSON com até 40 hospedagens e 10 atrações a até 8 km da sede, e os totais) e `resumo_em` (o resumo vale 30 dias). Índice comum em (`nome_normalizado`, `uf`).
+
+Também guarda as cidades dos outros países da América do Sul (`npm run cidades:importar`, de `backend/prisma/dados/cidades-america-do-sul.json`; fonte: [GeoNames](https://www.geonames.org), CC BY 4.0). `pais` (ISO 3166-1, padrão `BR`), `regiao` (estado, província ou departamento) e `fuso` (IANA) valem para elas; `uf` é nula fora do Brasil (CHECK exige UF no Brasil) e o código é 100.000.000 + o id do GeoNames, fora da faixa do IBGE. Por enquanto as telas só consultam `pais = 'BR'`.
 
 ### `rota_em_cache`
 
@@ -126,6 +129,7 @@ usuario 1──* ponto_salvo *──1 ponto_turistico       ponto_turistico 1─
 usuario 1──* notificacao                            ponto_turistico 1──* versao_ponto
 usuario 1──* log_auditoria                          roteiro 1──* item_roteiro *──1 ponto_turistico
 usuario *──1 municipio (codigo_municipio_base)      roteiro 1──* versao_roteiro
+municipio 1──* ponto_turistico (codigo_municipio)
 municipio 1──* rota_em_cache (origem e destino)     roteiro 1──* trecho_estrada
 ```
 

@@ -81,7 +81,7 @@ npm run osm:importar
 
 The import is designed not to duplicate places and not to overwrite what the community has edited: it only fills empty fields. Phone numbers, websites and lodging from [Overture Maps](https://overturemaps.org) come in with `python scripts/dados/baixar_overture.py <city>` and `npm run overture:importar`; the curated set based on official sources (`prisma/dados/curadoria.json`) comes in with `npm run curadoria:aplicar`. With `GOOGLE_MAPS_API_KEY` in `.env`, the place page and the itinerary generator query Google Maps on demand (nothing from Google is stored besides the place identifier). Database created with an old seed version? `npm run osm:importar -- --remover-ficticios` removes the 110 fictional places from before. Details in [docs/operacao.md](docs/operacao.md#dados-reais-openstreetmap).
 
-Data © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright) license. Overture Maps data under the [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) license. Photos from Wikimedia Commons, with author and license credited on each place.
+Data © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright) license. Overture Maps data under the [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) license. Cities of the other South American countries from [GeoNames](https://www.geonames.org), under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Photos from Wikimedia Commons, with author and license credited on each place.
 
 ## 🧪 Tests
 

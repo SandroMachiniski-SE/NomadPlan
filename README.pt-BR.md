@@ -71,7 +71,7 @@ npm run osm:importar
 
 A importação não duplica pontos e nunca sobrescreve o que a comunidade editou: só preenche campos vazios. Telefones, sites e hospedagens do [Overture Maps](https://overturemaps.org) entram com `python scripts/dados/baixar_overture.py <cidade>` e `npm run overture:importar`; a curadoria com fontes oficiais (`prisma/dados/curadoria.json`) entra com `npm run curadoria:aplicar`. Com `GOOGLE_MAPS_API_KEY` no `.env`, a página do ponto e o gerador de roteiros consultam o Google Maps na hora (nada do Google é gravado além do identificador do lugar). Banco criado com uma versão antiga do seed? `npm run osm:importar -- --remover-ficticios` tira os 110 pontos fictícios de antes. Detalhes em [docs/operacao.md](docs/operacao.md#dados-reais-openstreetmap).
 
-Dados © colaboradores do OpenStreetMap, sob a licença [ODbL](https://www.openstreetmap.org/copyright). Dados do Overture Maps sob a licença [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). Fotos do Wikimedia Commons, com autor e licença indicados em cada ponto.
+Dados © colaboradores do OpenStreetMap, sob a licença [ODbL](https://www.openstreetmap.org/copyright). Dados do Overture Maps sob a licença [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). Cidades dos outros países da América do Sul do [GeoNames](https://www.geonames.org), sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fotos do Wikimedia Commons, com autor e licença indicados em cada ponto.
 
 ## 🧪 Testes
 

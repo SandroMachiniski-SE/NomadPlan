@@ -14,6 +14,12 @@ export const ARQUIVO_POPULACAO = path.resolve(process.cwd(), "prisma", "dados", 
 
 const LOTE_DE_IMPORTACAO = 500;
 
+/**
+ * A tabela também guarda cidades de outros países (ver cidadesAmericaDoSul.ts). As buscas, o GPS e a
+ * viagem de carro ainda são só do Brasil: toda consulta que alimenta uma tela usa este filtro.
+ */
+export const SO_BRASIL = Prisma.sql`pais = 'BR'`;
+
 export interface Municipio {
   codigoIbge: number;
   cidade: string;
@@ -22,6 +28,17 @@ export interface Municipio {
   longitude: number;
   /** Habitantes (estimativa do IBGE); null quando não se sabe. */
   populacao?: number | null;
+}
+
+/** O que se grava na tabela: um município do IBGE ou uma cidade de outro país (sem UF). */
+export interface CidadeParaGravar extends Omit<Municipio, "uf"> {
+  uf: string | null;
+  /** ISO 3166-1 ("BR", "PE"); sem ele, é do Brasil. */
+  pais?: string;
+  /** Estado, província ou departamento, fora do Brasil. */
+  regiao?: string | null;
+  /** Fuso IANA ("America/Lima"). */
+  fuso?: string | null;
 }
 
 interface MunicipioDoIbge {
@@ -49,7 +66,7 @@ export function converterMunicipiosDoIbge(
 
 // Sem acento, minúsculo e com espaços simples. Não usa o normalizarCidade de cidades.ts, que tira a
 // última palavra de duas letras como se fosse a UF ("Santa Fé" viraria "santa"; "Pedro II", "pedro").
-function normalizarNome(nome: string): string {
+export function normalizarNome(nome: string): string {
   return nome
     .toLowerCase()
     .normalize("NFD")
@@ -86,17 +103,17 @@ export function lerMunicipios(arquivo = ARQUIVO_MUNICIPIOS, arquivoPopulacao = A
 }
 
 /** Grava ou atualiza (pelo código IBGE) e devolve quantos municípios foram enviados. */
-export async function importarMunicipios(lista: Municipio[]): Promise<number> {
+export async function importarMunicipios(lista: CidadeParaGravar[]): Promise<number> {
   for (let i = 0; i < lista.length; i += LOTE_DE_IMPORTACAO) {
     const linhas = lista
       .slice(i, i + LOTE_DE_IMPORTACAO)
       .map(
         (m) =>
-          Prisma.sql`(${m.codigoIbge}, ${m.cidade}, ${normalizarNome(m.cidade)}, ${m.uf}, ${m.latitude}, ${m.longitude}, ${m.populacao ?? null}::int)`,
+          Prisma.sql`(${m.codigoIbge}, ${m.cidade}, ${normalizarNome(m.cidade)}, ${m.uf}, ${m.latitude}, ${m.longitude}, ${m.populacao ?? null}::int, ${m.pais ?? "BR"}, ${m.regiao ?? null}, ${m.fuso ?? null})`,
       );
 
     await prisma.$executeRaw`
-      INSERT INTO municipio (codigo_ibge, nome, nome_normalizado, uf, latitude, longitude, populacao)
+      INSERT INTO municipio (codigo_ibge, nome, nome_normalizado, uf, latitude, longitude, populacao, pais, regiao, fuso)
       VALUES ${Prisma.join(linhas)}
       ON CONFLICT (codigo_ibge) DO UPDATE SET
         nome = EXCLUDED.nome,
@@ -104,7 +121,10 @@ export async function importarMunicipios(lista: Municipio[]): Promise<number> {
         uf = EXCLUDED.uf,
         latitude = EXCLUDED.latitude,
         longitude = EXCLUDED.longitude,
-        populacao = EXCLUDED.populacao
+        populacao = EXCLUDED.populacao,
+        pais = EXCLUDED.pais,
+        regiao = EXCLUDED.regiao,
+        fuso = EXCLUDED.fuso
     `;
   }
 
@@ -114,7 +134,7 @@ export async function importarMunicipios(lista: Municipio[]): Promise<number> {
 const COLUNAS = Prisma.sql`codigo_ibge AS "codigoIbge", nome AS cidade, uf, latitude, longitude`;
 
 export async function municipioPorCodigo(codigoIbge: number): Promise<Municipio | null> {
-  const [m] = await prisma.$queryRaw<Municipio[]>`SELECT ${COLUNAS} FROM municipio WHERE codigo_ibge = ${codigoIbge}`;
+  const [m] = await prisma.$queryRaw<Municipio[]>`SELECT ${COLUNAS} FROM municipio WHERE codigo_ibge = ${codigoIbge} AND ${SO_BRASIL}`;
 
   return m ?? null;
 }
@@ -126,7 +146,7 @@ export async function procurarMunicipio(texto: string): Promise<Municipio[]> {
 
   return prisma.$queryRaw<Municipio[]>`
     SELECT ${COLUNAS} FROM municipio
-    WHERE nome_normalizado = ${alvo} ${uf ? Prisma.sql`AND uf = ${uf}` : Prisma.empty}
+    WHERE ${SO_BRASIL} AND nome_normalizado = ${alvo} ${uf ? Prisma.sql`AND uf = ${uf}` : Prisma.empty}
     ORDER BY uf
   `;
 }
@@ -138,7 +158,7 @@ export async function buscarMunicipiosPorNome(texto: string, limite = 10): Promi
 
   return prisma.$queryRaw<Municipio[]>`
     SELECT ${COLUNAS} FROM municipio
-    WHERE nome_normalizado LIKE ${prefixo} ${uf ? Prisma.sql`AND uf = ${uf}` : Prisma.empty}
+    WHERE ${SO_BRASIL} AND nome_normalizado LIKE ${prefixo} ${uf ? Prisma.sql`AND uf = ${uf}` : Prisma.empty}
     ORDER BY length(nome_normalizado), nome, uf
     LIMIT ${limite}
   `;
@@ -152,6 +172,7 @@ export async function municipioMaisProximo(
   const [m] = await prisma.$queryRaw<(Municipio & { distanciaKm: number })[]>`
     SELECT ${COLUNAS}, ST_Distance(geom, ${ponto}) / 1000 AS "distanciaKm"
     FROM municipio
+    WHERE ${SO_BRASIL}
     ORDER BY geom <-> ${ponto}
     LIMIT 1
   `;

@@ -105,7 +105,8 @@ Além dos comandos acima, qualquer pessoa logada pode carregar uma cidade nova p
 1. `GET /cidades/buscar?q=` acha municípios pelo nome no [Nominatim](https://nominatim.openstreetmap.org) (1 consulta por segundo, com cache de 1 hora) e diz quais já têm lugares.
 2. `POST /cidades/preparar` baixa os lugares da cidade do OpenStreetMap (Overpass, com fotos do Wikidata/Commons) e grava no banco, em segundo plano; `GET /cidades/preparar?cidade=&uf=` acompanha o andamento. Uma cidade pequena leva cerca de 30 s; as grandes podem levar alguns minutos ou falhar se o Overpass estiver ocupado (a tela avisa e pode-se tentar de novo).
 3. Limites para não sobrecarregar os servidores públicos: 6 cidades novas por hora por endereço, no máximo 2 preparos ao mesmo tempo, busca de cidade limitada a 20 por minuto por endereço. O estado dos preparos fica em memória (se a API reiniciar no meio, basta pedir de novo; nada é duplicado).
-4. `OVERPASS_URL` e `NOMINATIM_URL` trocam os servidores (por exemplo, por espelhos ou instâncias próprias). Cidades de mesmo nome em estados diferentes são distinguidas pela distância dos pontos já gravados; os lugares delas compartilham o nome da cidade na busca por texto.
+4. Cada ponto é ligado à cidade exata (`codigo_municipio`) ao entrar ou ser editado. Depois de atualizar o sistema, rode uma vez `npm run municipios:importar`: ele liga os pontos que já existiam. `npm run cidades:baixar` gera a lista de cidades dos outros países da América do Sul (GeoNames) e `npm run cidades:importar` a leva ao banco; as telas ainda não usam essas cidades.
+5. `OVERPASS_URL` e `NOMINATIM_URL` trocam os servidores (por exemplo, por espelhos ou instâncias próprias). Cidades de mesmo nome em estados diferentes são distinguidas pela distância dos pontos já gravados; os lugares delas compartilham o nome da cidade na busca por texto.
 
 ### Viagem de carro (municípios, rotas e pernoites)
 

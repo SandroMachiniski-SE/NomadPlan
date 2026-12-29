@@ -341,7 +341,7 @@ export async function aquecerResumos(
   const pendentes = await prisma.$queryRaw<{ codigoIbge: number; nome: string; uf: string }[]>`
     SELECT codigo_ibge AS "codigoIbge", nome, uf
     FROM municipio
-    WHERE uf = ANY(${ufs}::text[])
+    WHERE pais = 'BR' AND uf = ANY(${ufs}::text[])
       AND (resumo_osm IS NULL OR resumo_em IS NULL OR resumo_em < ${validoDesde}
         OR (resumo_osm->>'versao') IS DISTINCT FROM ${String(VERSAO_DO_RESUMO)})
     ORDER BY populacao DESC NULLS LAST, codigo_ibge
