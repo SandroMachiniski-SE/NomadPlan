@@ -1609,6 +1609,34 @@ fieldset.field {
   text-decoration: line-through;
 }
 
+/* A lista de documentos é longa: ocupa a linha inteira, em colunas. */
+.documentos {
+  grid-column: 1 / -1;
+}
+
+.documentos .checklist {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documentos .checklist__item {
+  align-items: flex-start;
+}
+
+.documentos__item {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.4rem;
+}
+
+.documentos__item > p {
+  margin: 0;
+  padding-left: 1.75rem;
+}
+
 .checklist__novo {
   display: flex;
   gap: 0.5rem;

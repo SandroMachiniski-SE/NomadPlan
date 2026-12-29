@@ -20,6 +20,11 @@
   color: #fff;
 }
 
+/* Botões de país, acima da busca. */
+.hero__paises {
+  margin-top: 1.25rem;
+}
+
 .escolher-cidade {
   margin-top: 1.25rem;
   color: var(--text);

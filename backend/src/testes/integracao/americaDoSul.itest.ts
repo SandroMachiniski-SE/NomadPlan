@@ -130,6 +130,15 @@ describe("América do Sul", () => {
       await pontoEm(SANTA_ROSA_RS, { nome: "Museu Municipal" });
       assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Santa%20Rosa")), ["Museu Municipal"]);
       assert.deepEqual(nomes(await api("GET", `/pontos?codigoCidade=${SANTA_ROSA_AR.codigoIbge}`)), ["Laguna Don Tomás"]);
+      assert.deepEqual(nomes(await api("GET", "/pontos?cidade=Santa%20Rosa&pais=AR&arredoresKm=50")), ["Laguna Don Tomás"]);
+    });
+
+    it("o centro da cidade de fora abre o mapa de uma parada", async () => {
+      await pontoEm(CUSCO);
+      const { token } = await criarUsuario();
+      const r = await api("GET", "/cidades/endereco?cidade=Cusco", { token });
+
+      assert.deepEqual(r.corpo, { latitude: CUSCO.latitude, longitude: CUSCO.longitude, descricao: "Cusco, Peru", precisao: "cidade" });
     });
 
     it("pelo país; o ponto sem cidade conhecida conta como do Brasil", async () => {

@@ -11,6 +11,7 @@ import TrechoNaEstrada from "../components/viagem/TrechoNaEstrada";
 import { estradasNoMapa, ultimoDiaDeEstrada } from "../utils/viagem";
 import DetalhesDaParada from "../components/roteiro/DetalhesDaParada";
 import PainelOrcamento from "../components/roteiro/PainelOrcamento";
+import DocumentosDaViagem from "../components/roteiro/DocumentosDaViagem";
 import ChecklistDoRoteiro from "../components/roteiro/ChecklistDoRoteiro";
 import NotasDoRoteiro from "../components/roteiro/NotasDoRoteiro";
 import Colaboradores from "../components/roteiro/Colaboradores";
@@ -183,6 +184,9 @@ function RoteiroDetalhes() {
     return () => window.clearTimeout(espera);
   }, [buscaDoPonto]);
 
+  // A cidade de uma parada em outro país vai com o país: há cidades de mesmo nome no Brasil.
+  const paisDaConsulta = roteiro?.itens.find((i) => i.ponto?.cidade === cidadeConsultada && (i.pais ?? "BR") !== "BR")?.pais;
+
   // Sugere os pontos da cidade e dos arredores (mesmo que ela ainda não tenha pontos cadastrados);
   // sem cidade, os mais relevantes. Para a pernoite, as hospedagens da região.
   useEffect(() => {
@@ -195,7 +199,7 @@ function RoteiroDetalhes() {
         const resposta = await api.get<RespostaPontos>("/pontos", {
           params: {
             limite: 100,
-            ...(cidadeConsultada ? { cidade: cidadeConsultada, arredoresKm: RAIO_DOS_ARREDORES_KM } : {}),
+            ...(cidadeConsultada ? { cidade: cidadeConsultada, arredoresKm: RAIO_DOS_ARREDORES_KM, ...(paisDaConsulta ? { pais: paisDaConsulta } : {}) } : {}),
             ...(categoriaDaBusca ? { categoria: categoriaDaBusca } : {}),
             ...(termoDaBusca ? { busca: termoDaBusca } : {}),
           },
@@ -212,7 +216,7 @@ function RoteiroDetalhes() {
     return () => {
       ativo = false;
     };
-  }, [roteiroCarregado, buscaPronta, cidadeConsultada, categoriaDaBusca, termoDaBusca]);
+  }, [roteiroCarregado, buscaPronta, cidadeConsultada, paisDaConsulta, categoriaDaBusca, termoDaBusca]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch inicial ao montar o componente, padrao recomendado pelo React
@@ -1374,6 +1378,7 @@ function RoteiroDetalhes() {
                   idRoteiro={roteiro.id}
                   resumo={roteiro.orcamento}
                   numeroPessoas={roteiro.numeroPessoas ?? 1}
+                  paises={roteiro.paises}
                   dataInicio={roteiro.dataInicio}
                   aoSalvar={buscarRoteiro}
                   somenteLeitura={!podeEditar}
@@ -1388,6 +1393,13 @@ function RoteiroDetalhes() {
                   idRoteiro={roteiro.id}
                   notas={roteiro.notas ?? null}
                   aoSalvar={buscarRoteiro}
+                  somenteLeitura={!podeEditar}
+                />
+                <DocumentosDaViagem
+                  idRoteiro={roteiro.id}
+                  paises={roteiro.documentos ?? []}
+                  conferidoEm={roteiro.documentosConferidosEm}
+                  aoMudar={buscarRoteiro}
                   somenteLeitura={!podeEditar}
                 />
               </div>

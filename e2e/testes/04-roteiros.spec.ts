@@ -167,13 +167,13 @@ test.describe("roteiro sugerido", () => {
     await page.goto("/roteiros/gerar");
 
     await page.getByLabel("Cidade *").fill("");
-    await page.getByRole("button", { name: "Buscar outra cidade do Brasil" }).click();
+    await page.getByRole("button", { name: "Buscar outra cidade ou país" }).click();
     await page.getByLabel("Nome da cidade").fill("Joinville");
     await page.getByLabel("Nome da cidade").press("Enter");
     await page.getByRole("button", { name: "Usar no roteiro" }).first().click();
 
     await expect(page.getByLabel("Cidade *")).toHaveValue("Joinville");
-    await expect(page.getByRole("heading", { name: "Qualquer cidade do Brasil" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Qualquer cidade: Brasil" })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Roteiro sugerido", exact: true })).toBeHidden();
   });
 

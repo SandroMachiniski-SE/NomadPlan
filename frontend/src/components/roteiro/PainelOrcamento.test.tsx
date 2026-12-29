@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResumoOrcamentoRoteiro } from "../../types/roteiro";
 import PainelOrcamento from "./PainelOrcamento";
 
-const chamadas = vi.hoisted(() => ({ patch: vi.fn() }));
+const chamadas = vi.hoisted(() => ({
+  patch: vi.fn(),
+  get: vi.fn(() => Promise.resolve({ data: { dados: [
+    { moeda: "ARS", porReal: 260.5, data: "2026-12-29" },
+    { moeda: "USD", porReal: 0.2, data: "2026-12-29" },
+  ] } })),
+}));
 
-vi.mock("../../services/api", () => ({ default: { patch: chamadas.patch } }));
+vi.mock("../../services/api", () => ({ default: chamadas }));
 
 function resumo(extra: Partial<ResumoOrcamentoRoteiro> = {}): ResumoOrcamentoRoteiro {
   return {
@@ -163,5 +169,25 @@ describe("PainelOrcamento", () => {
 
     expect(screen.getByRole("alert").textContent).toContain("de 1 a 100");
     expect(chamadas.patch).not.toHaveBeenCalled();
+  });
+
+  it("mostra os mesmos valores em outra moeda, com a cotação e o total em reais; volta para o real", async () => {
+    render(<PainelOrcamento idRoteiro={1} resumo={resumo()} dataInicio={null} paises={["BR", "EC"]} aoSalvar={vi.fn()} />);
+
+    const seletor = (await screen.findByLabelText("Ver valores em")) as HTMLSelectElement;
+    // A moeda do país da viagem (o Equador usa o dólar) vem antes das outras.
+    expect([...seletor.options].map((o) => o.value)).toEqual(["BRL", "USD", "ARS"]);
+
+    fireEvent.change(seletor, { target: { value: "USD" } });
+    expect(screen.getByTestId("orcamento-total").textContent).toBe("USD 100,00");
+    expect(screen.getByText("USD 60,00")).toBeTruthy();
+    expect(screen.getByText(/500,00 em reais.*1 USD = 5 reais em 29\/12\/2026/)).toBeTruthy();
+
+    fireEvent.change(seletor, { target: { value: "ARS" } });
+    expect(screen.getByTestId("orcamento-total").textContent).toBe("ARS 130.250");
+    expect(screen.getByText(/pode ser bem diferente do oficial/)).toBeTruthy();
+
+    fireEvent.change(seletor, { target: { value: "BRL" } });
+    expect(screen.getByTestId("orcamento-total").textContent).toContain("R$");
   });
 });

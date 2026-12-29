@@ -5,9 +5,11 @@ import { limiteBuscaCidade, limitePrepararCidade } from "../middleware/rateLimit
 import { cidadesComPontos, normalizarCidade } from "../lib/cidades";
 import { buscarCidadesNoBrasil, ErroGeocodificacao, localizarEndereco, UFS, type CidadeEncontrada } from "../lib/geocodificacao";
 import { buscarMunicipiosPorNome, municipioMaisProximo, procurarMunicipio, separarUf } from "../lib/municipios";
+import { PAISES } from "../lib/cidadesAmericaDoSul";
 import {
   buscarCidadesDoPais,
   cidadeDeFora,
+  cidadeDigitada,
   contarLugaresDaCidadeDeFora,
   SIGLAS_DOS_PAISES,
 } from "../lib/cidadesDeFora";
@@ -214,6 +216,18 @@ cidadesRouter.get("/endereco", autenticar, limiteBuscaCidade, async (req: Reques
         latitude: municipio.latitude,
         longitude: municipio.longitude,
         descricao: `${municipio.cidade}/${municipio.uf}`,
+        precisao: "cidade",
+      });
+    }
+
+    // Cidade de outro país que já tem lugares: ao menos o centro dela.
+    const { deFora } = await cidadeDigitada(cidade);
+
+    if (deFora) {
+      return res.json({
+        latitude: deFora.latitude,
+        longitude: deFora.longitude,
+        descricao: `${deFora.cidade}, ${PAISES[deFora.pais]}`,
         precisao: "cidade",
       });
     }

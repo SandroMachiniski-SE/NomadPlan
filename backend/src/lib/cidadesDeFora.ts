@@ -116,23 +116,24 @@ export async function idsDosLugaresDaCidadeDeFora(cidade: CidadeDeFora): Promise
 /**
  * De que cidade fala o nome digitado, entre as que já têm pontos: os nomes gravados no Brasil ou, se
  * nenhum ponto brasileiro tem esse nome, a cidade de fora com mais pontos. Assim "Santa Rosa" não
- * mistura lugares de dois países e "Cusco" funciona sem escolher o país.
+ * mistura lugares de dois países e "Cusco" funciona sem escolher o país. Com `pais`,
+ * vale a cidade de lá.
  */
-export async function cidadeDigitada(texto: string): Promise<{ variantes: string[]; deFora: CidadeDeFora | null }> {
+export async function cidadeDigitada(texto: string, pais?: string): Promise<{ variantes: string[]; deFora: CidadeDeFora | null }> {
   const variantes = await variantesDaCidade(texto);
 
   if (variantes.length === 0) return { variantes, deFora: null };
 
-  const grupos = await prisma.$queryRaw<{ codigo: number | null; brasil: boolean }[]>`
-    SELECT CASE WHEN m.pais <> 'BR' THEN m.codigo_ibge END AS codigo, COALESCE(m.pais = 'BR', TRUE) AS brasil
+  const grupos = await prisma.$queryRaw<{ codigo: number | null; pais: string }[]>`
+    SELECT CASE WHEN m.pais <> 'BR' THEN m.codigo_ibge END AS codigo, COALESCE(m.pais, 'BR') AS pais
     FROM ponto_turistico p LEFT JOIN municipio m ON m.codigo_ibge = p.codigo_municipio
     WHERE p.status = ${StatusPonto.PUBLICADO}::"StatusPonto" AND p.cidade IN (${Prisma.join(variantes)})
     GROUP BY 1, 2
     ORDER BY COUNT(*) DESC, 1
   `;
 
-  if (grupos.some((g) => g.brasil) || grupos.length === 0) return { variantes, deFora: null };
+  const escolhido = (pais && grupos.find((g) => g.pais === pais)) || grupos.find((g) => g.pais === "BR") || grupos[0];
 
-  return { variantes, deFora: await cidadeDeFora(grupos[0].codigo!) };
+  return { variantes, deFora: escolhido?.codigo ? await cidadeDeFora(escolhido.codigo) : null };
 }
 

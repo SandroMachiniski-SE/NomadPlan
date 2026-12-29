@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ItemRoteiro } from "../../types/roteiro";
 import DetalhesDaParada from "./DetalhesDaParada";
 
-const chamadas = vi.hoisted(() => ({ patch: vi.fn() }));
+const chamadas = vi.hoisted(() => ({
+  patch: vi.fn(),
+  get: vi.fn(() => Promise.resolve({ data: { dados: [
+    { moeda: "ARS", porReal: 260.5, data: "2026-12-29" },
+    { moeda: "USD", porReal: 0.2, data: "2026-12-29" },
+  ] } })),
+}));
 
-vi.mock("../../services/api", () => ({ default: { patch: chamadas.patch } }));
+vi.mock("../../services/api", () => ({ default: chamadas }));
 
 // O mapa de verdade é conferido no navegador; aqui basta saber o que ele recebe e devolve.
 vi.mock("./LocalDaParada", () => ({
@@ -212,5 +218,24 @@ describe("DetalhesDaParada: custo total do local ou por pessoa", () => {
 
       expect(screen.queryByTestId("local")).toBeNull();
     });
+  });
+});
+
+describe("DetalhesDaParada: parada em outro país", () => {
+  it("mostra o custo em reais com o valor na moeda de lá", async () => {
+    render(<DetalhesDaParada idRoteiro={1} item={item({ pais: "AR", custoCentavos: 5000, custoPorPessoa: true })} aoSalvar={vi.fn()} />);
+
+    expect(await screen.findByText(/Cerca de ARS 13\.025 por pessoa \(1 real = 260,5 ARS em 29\/12\/2026\)/)).toBeTruthy();
+    expect(screen.getByText(/R\$\s*50,00/)).toBeTruthy();
+
+    abrir();
+    fireEvent.change(custo(), { target: { value: "10" } });
+    expect(screen.getByText(/Cerca de ARS 2\.605\./)).toBeTruthy();
+  });
+
+  it("no Brasil só aparece o valor em reais", () => {
+    render(<DetalhesDaParada idRoteiro={1} item={item({ pais: "BR", custoCentavos: 5000 })} aoSalvar={vi.fn()} />);
+
+    expect(screen.queryByText(/Cerca de/)).toBeNull();
   });
 });

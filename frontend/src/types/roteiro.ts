@@ -51,6 +51,8 @@ export interface ItemRoteiro {
   /** Onde fica uma parada livre (a hospedagem digitada), marcado no mapa; nulos nas de ponto cadastrado. */
   latitude?: number | null;
   longitude?: number | null;
+  /** País da parada ("AR"); na atividade livre, o da parada anterior. */
+  pais?: string;
 }
 
 export interface ItemChecklist {
@@ -58,6 +60,24 @@ export interface ItemChecklist {
   texto: string;
   feito: boolean;
   ordem: number;
+}
+
+/** Documento de viagem já preenchido pelo sistema (backend/src/lib/documentosDeViagem.ts). */
+export interface DocumentoDeViagem {
+  codigo: string;
+  texto: string;
+  detalhe: string;
+  quando: "sempre" | "menor" | "carro";
+  /** A regra não foi confirmada em fonte oficial. */
+  confirmar: boolean;
+  fonte: { nome: string; url: string };
+  feito: boolean;
+}
+
+export interface DocumentosDoPais {
+  pais: string;
+  nome: string;
+  itens: DocumentoDeViagem[];
 }
 
 export interface ResumoOrcamentoRoteiro {
@@ -109,6 +129,11 @@ export interface Roteiro {
   /** Quantas pessoas viajam (padrão 1); multiplica o custo das paradas marcadas "por pessoa". */
   numeroPessoas?: number;
   checklist?: ItemChecklist[];
+  /** Países por onde o roteiro passa, na ordem da viagem. */
+  paises?: string[];
+  /** Documentos de cada país fora do Brasil. */
+  documentos?: DocumentosDoPais[];
+  documentosConferidosEm?: string;
   orcamento?: ResumoOrcamentoRoteiro;
   /** Papel de quem está vendo: dono, editor ou leitor. */
   meuPapel?: MeuPapel;

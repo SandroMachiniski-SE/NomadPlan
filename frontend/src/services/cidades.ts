@@ -48,10 +48,14 @@ export interface PreparoDaCidade {
   erro?: string | null;
 }
 
-/** Município brasileiro devolvido pela busca; sem UF/coordenadas quando vem só do nosso banco. */
+/** Cidade devolvida pela busca; fora do Brasil vem com país e região, sem UF. No Brasil, sem UF/coordenadas quando vem só do nosso banco. */
 export interface CidadeDaBusca {
   cidade: string;
   uf: string | null;
+  /** Sigla do país; sem ela, é do Brasil. */
+  pais?: string;
+  /** Estado, província ou departamento, fora do Brasil. */
+  regiao?: string | null;
   latitude: number | null;
   longitude: number | null;
   pontos: number;
@@ -99,9 +103,13 @@ export async function localizarEndereco(endereco: string, cidade: string): Promi
   }
 }
 
-export async function buscarCidadesDoBrasil(texto: string) {
+export const ehDeOutroPais = (cidade: Pick<CidadeDaBusca, "pais">) => (cidade.pais ?? "BR") !== "BR";
+
+export const buscarCidadesDoBrasil = (texto: string) => buscarCidades(texto, "BR");
+
+export async function buscarCidades(texto: string, pais: string) {
   const resposta = await api.get<{ dados: CidadeDaBusca[]; semServidorDeMapas: boolean }>("/cidades/buscar", {
-    params: { q: texto },
+    params: { q: texto, ...(pais === "BR" ? {} : { pais }) },
   });
 
   return resposta.data;
@@ -109,18 +117,23 @@ export async function buscarCidadesDoBrasil(texto: string) {
 
 /** Pede a preparação de uma cidade nova (baixa os lugares do OpenStreetMap em segundo plano). */
 export async function prepararCidade(cidade: CidadeDaBusca): Promise<PreparoDaCidade> {
-  const resposta = await api.post<PreparoDaCidade>("/cidades/preparar", {
-    cidade: cidade.cidade,
-    uf: cidade.uf,
-    latitude: cidade.latitude,
-    longitude: cidade.longitude,
-  });
+  const resposta = await api.post<PreparoDaCidade>(
+    "/cidades/preparar",
+    ehDeOutroPais(cidade)
+      ? { codigoIbge: cidade.codigoIbge }
+      : { cidade: cidade.cidade, uf: cidade.uf, latitude: cidade.latitude, longitude: cidade.longitude },
+  );
 
   return resposta.data;
 }
 
-export async function consultarPreparoDaCidade(cidade: string, uf: string): Promise<PreparoDaCidade> {
-  const resposta = await api.get<PreparoDaCidade>("/cidades/preparar", { params: { cidade, uf } });
+/** Andamento do preparo: no Brasil pela cidade e UF; nos outros países (sem UF), pelo código. */
+export async function consultarPreparoDaCidade(
+  cidade: string,
+  uf: string | null,
+  codigoIbge?: number | null,
+): Promise<PreparoDaCidade> {
+  const resposta = await api.get<PreparoDaCidade>("/cidades/preparar", { params: uf ? { cidade, uf } : { codigoIbge } });
 
   return resposta.data;
 }

@@ -120,7 +120,9 @@ export interface ViagemDeCarroPlanejada {
 
 export interface PreparoDoDestinoPlanejado {
   cidade: string;
-  uf: string;
+  /** Nula nas cidades de outros países. */
+  uf: string | null;
+  codigoIbge?: number;
   /** poucos e erro: um preparo recente já terminou assim e não é refeito tão cedo. */
   estado: "preparando" | "pronta" | "ocupado" | "poucos" | "erro";
   /** Pontos para visitar que a cidade já tem (menos de 3). */

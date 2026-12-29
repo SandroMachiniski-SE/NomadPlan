@@ -2,17 +2,22 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import {
-  buscarCidadesDoBrasil,
+  buscarCidades,
   consultarPreparoDaCidade,
+  ehDeOutroPais,
   prepararCidade,
   type CidadeDaBusca,
   type PreparoDaCidade,
 } from "../services/cidades";
 import { extrairMensagemErro } from "../utils/erro";
+import { paisPelaSigla } from "../constants/paises";
+import BotoesDePais from "./BotoesDePais";
 import Icone from "./Icone";
 
 interface EscolherCidadeProps {
   textoInicial?: string;
+  /** País já escolhido fora do painel; sem ele, os botões de país aparecem aqui dentro. */
+  pais?: string;
   /** Chamada quando a cidade escolhida já tem dados e pode ser buscada (com o município da busca). */
   aoEscolher: (cidade: string, municipio?: CidadeDaBusca) => void;
   aoFechar: () => void;
@@ -22,15 +27,25 @@ interface EscolherCidadeProps {
 
 const INTERVALO_DE_CONSULTA_MS = 3000;
 
-const rotuloDaCidade = (c: CidadeDaBusca) => (c.uf ? `${c.cidade}, ${c.uf}` : c.cidade);
+function rotuloDaCidade(c: CidadeDaBusca): string {
+  const lugar = c.uf ?? c.regiao;
+
+  return lugar ? `${c.cidade}, ${lugar}` : c.cidade;
+}
+
+const mesmaCidade = (a: CidadeDaBusca, b: CidadeDaBusca) =>
+  a.cidade === b.cidade && a.uf === b.uf && (a.codigoIbge ?? null) === (b.codigoIbge ?? null);
+const chaveDaCidade = (c: CidadeDaBusca) => (ehDeOutroPais(c) ? String(c.codigoIbge) : `${c.cidade}-${c.uf ?? ""}`);
 
 /**
- * Busca qualquer município do Brasil. Os que já têm dados abrem direto; os outros são
- * preparados na hora (os lugares vêm do OpenStreetMap), com o andamento na tela.
+ * Busca qualquer cidade da América do Sul, no país escolhido. As que já têm dados abrem direto; as outras são
+ * preparadas na hora (os lugares vêm do OpenStreetMap), com o andamento na tela.
  */
-function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscolha = "Ver lugares" }: EscolherCidadeProps) {
+function EscolherCidade({ textoInicial = "", pais: paisDeFora, aoEscolher, aoFechar, rotuloDeEscolha = "Ver lugares" }: EscolherCidadeProps) {
   const { autenticado } = useAuth();
   const [texto, setTexto] = useState(textoInicial);
+  const [paisDoPainel, setPaisDoPainel] = useState("BR");
+  const pais = paisPelaSigla(paisDeFora ?? paisDoPainel);
   const [buscando, setBuscando] = useState(false);
   const [cidades, setCidades] = useState<CidadeDaBusca[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -53,7 +68,7 @@ function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscol
     setAviso(null);
 
     try {
-      const resposta = await buscarCidadesDoBrasil(texto.trim());
+      const resposta = await buscarCidades(texto.trim(), pais.sigla);
 
       setCidades(resposta.dados);
       if (resposta.semServidorDeMapas) {
@@ -88,14 +103,14 @@ function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscol
 
   // Acompanha a preparação de uma cidade nova.
   useEffect(() => {
-    if (!preparando || preparando.preparo.estado !== "preparando" || !preparando.cidade.uf) {
+    if (!preparando || preparando.preparo.estado !== "preparando" || (!preparando.cidade.uf && !preparando.cidade.codigoIbge)) {
       return;
     }
 
     const { cidade } = preparando;
     const relogio = window.setInterval(async () => {
       try {
-        const preparo = await consultarPreparoDaCidade(cidade.cidade, cidade.uf!);
+        const preparo = await consultarPreparoDaCidade(cidade.cidade, cidade.uf, cidade.codigoIbge);
 
         setPreparando({ cidade, preparo });
 
@@ -132,18 +147,31 @@ function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscol
   }
 
   return (
-    <section className="escolher-cidade card card--pad" aria-label="Buscar qualquer cidade do Brasil">
+    <section className="escolher-cidade card card--pad" aria-label="Buscar outra cidade">
       <div className="escolher-cidade__topo">
         <div>
-          <h2>Qualquer cidade do Brasil</h2>
+          <h2>Qualquer cidade: {pais.nome}</h2>
           <p className="muted">
-            Digite o nome do município. Se ainda não temos os lugares dele, buscamos no OpenStreetMap para você.
+            Digite o nome da cidade. Se ainda não temos os lugares dela, buscamos no OpenStreetMap para você.
           </p>
         </div>
         <button type="button" className="btn btn--ghost" onClick={aoFechar} aria-label="Fechar busca de cidades">
           <Icone nome="fechar" />
         </button>
       </div>
+
+      {paisDeFora === undefined && (
+        <BotoesDePais
+          pais={pais.sigla}
+          aoEscolher={(sigla) => {
+            // Os resultados na tela são do país anterior.
+            setPaisDoPainel(sigla);
+            setCidades(null);
+            setErro(null);
+            setAviso(null);
+          }}
+        />
+      )}
 
       {/* Não é um <form>: o painel também abre dentro de outros formulários (Gerar roteiro). */}
       <div className="escolher-cidade__form" role="search">
@@ -152,7 +180,7 @@ function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscol
           value={texto}
           onChange={(evento) => setTexto(evento.target.value)}
           onKeyDown={aoApertarEnter}
-          placeholder="Ex.: Gramado, Paraty, Bonito"
+          placeholder={pais.sigla === "BR" ? "Ex.: Gramado, Paraty, Bonito" : "Nome da cidade"}
           aria-label="Nome da cidade"
           maxLength={80}
         />
@@ -176,16 +204,18 @@ function EscolherCidade({ textoInicial = "", aoEscolher, aoFechar, rotuloDeEscol
       )}
 
       {cidades && cidades.length === 0 && !buscando && (
-        <p className="muted">Nenhum município encontrado com esse nome. Confira a grafia.</p>
+        <p className="muted">{pais.sigla === "BR"
+          ? "Nenhum município encontrado com esse nome. Confira a grafia."
+          : `Nenhuma cidade com esse nome: ${pais.nome}. Confira a grafia e o país escolhido.`}</p>
       )}
 
       {cidades && cidades.length > 0 && (
         <ul className="escolher-cidade__lista">
           {cidades.map((cidade) => {
-            const emPreparo = preparando && preparando.cidade.cidade === cidade.cidade && preparando.cidade.uf === cidade.uf;
+            const emPreparo = preparando && mesmaCidade(preparando.cidade, cidade);
 
             return (
-              <li key={`${cidade.cidade}-${cidade.uf ?? ""}`}>
+              <li key={chaveDaCidade(cidade)}>
                 <div>
                   <strong>{rotuloDaCidade(cidade)}</strong>
                   <span className="muted">

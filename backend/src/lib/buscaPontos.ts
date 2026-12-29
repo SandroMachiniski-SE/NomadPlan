@@ -188,7 +188,7 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
 
   if (filtros.pais) condicoes.push(lugaresDoPais(filtros.pais));
 
-  const digitada = filtros.cidade ? await cidadeDigitada(filtros.cidade) : null;
+  const digitada = filtros.cidade ? await cidadeDigitada(filtros.cidade, filtros.pais) : null;
   // O código de um município do Brasil é ignorado aqui: a busca de lá continua pelo nome, com os arredores.
   const deFora = (filtros.codigoCidade !== undefined ? await cidadeDeFora(filtros.codigoCidade) : null) ?? digitada?.deFora ?? null;
 

@@ -43,6 +43,35 @@ async function criarBancoSeNecessario(): Promise<void> {
   });
 }
 
+// Uma cidade de cada lado do rio da Prata e a cotação do dia, para as telas dos outros países.
+const MONTEVIDEO = 103_441_575;
+
+async function prepararOutrosPaisesE2e(): Promise<void> {
+  await importarMunicipios([
+    { codigoIbge: MONTEVIDEO, cidade: "Montevideo", uf: null, pais: "UY", regiao: "Montevideo Department", latitude: -34.9033, longitude: -56.1882, populacao: 1_270_737, fuso: "America/Montevideo" },
+    { codigoIbge: 103_435_910, cidade: "Buenos Aires", uf: null, pais: "AR", regiao: "Buenos Aires F.D.", latitude: -34.6132, longitude: -58.3772, populacao: 2_891_082, fuso: "America/Argentina/Buenos_Aires" },
+  ]);
+  await prisma.pontoTuristico.createMany({
+    data: ["Teatro Solís E2E", "Mercado del Puerto E2E", "Rambla E2E"].map((nome, i) => ({
+      nome,
+      categoria: ["Cultura", "Gastronomia", "Natureza"][i],
+      cidade: "Montevideo",
+      codigoMunicipio: MONTEVIDEO,
+      latitude: -34.9075 + i * 0.002,
+      longitude: -56.2012,
+      descricao: "Lugar de teste no Uruguai.",
+      horarioFuncionamento: "Todos os dias, 24h",
+      status: StatusPonto.PUBLICADO,
+    })),
+  });
+  await prisma.cotacao.createMany({
+    data: [
+      { moeda: "UYU", porReal: 7.25, data: new Date(), buscadaEm: new Date() },
+      { moeda: "USD", porReal: 0.2, data: new Date(), buscadaEm: new Date() },
+    ],
+  });
+}
+
 async function recarregarDados(): Promise<void> {
   const tabelas = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public'
@@ -58,6 +87,7 @@ async function recarregarDados(): Promise<void> {
   // Municípios do IBGE: onde a pessoa mora (GPS e busca) e a viagem de carro.
   await importarMunicipios(lerMunicipios());
   await prepararViagemE2e();
+  await prepararOutrosPaisesE2e();
 
   const senhaHash = await bcrypt.hash(SENHA_E2E, 4);
 

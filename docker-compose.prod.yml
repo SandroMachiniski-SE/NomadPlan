@@ -51,6 +51,7 @@ services:
       OSRM_URL: ${OSRM_URL:-}
       OVERPASS_URL: ${OVERPASS_URL:-}
       NOMINATIM_URL: ${NOMINATIM_URL:-}
+      CAMBIO_URL: ${CAMBIO_URL:-}
     volumes:
       - uploads:/app/uploads
 
