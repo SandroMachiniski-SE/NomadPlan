@@ -11,6 +11,7 @@ import Icone from "../components/Icone";
 import Estrelas from "../components/Estrelas";
 import BotaoSalvar from "../components/BotaoSalvar";
 import InformacoesGoogle from "../components/InformacoesGoogle";
+import DicasDoPonto from "../components/dicas/DicasDoPonto";
 import { iconeDaCategoria } from "../constants/categorias";
 
 const LIMITE_FOTO_BYTES = 5 * 1024 * 1024;
@@ -657,6 +658,8 @@ function PontoDetalhes() {
               )}
             </aside>
           </div>
+
+          {ponto.status === "PUBLICADO" && <DicasDoPonto idPonto={ponto.id} />}
 
           {ponto.status === "PUBLICADO" && (
             <section className="avaliacoes" aria-labelledby="titulo-avaliacoes">

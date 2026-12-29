@@ -27,6 +27,10 @@ const Convites = lazy(() => import("./pages/Convites"));
 const Privacidade = lazy(() => import("./pages/Privacidade"));
 const Blog = lazy(() => import("./pages/Blog"));
 const Publicacao = lazy(() => import("./pages/Publicacao"));
+const Dicas = lazy(() => import("./pages/Dicas"));
+const DicaDetalhes = lazy(() => import("./pages/DicaDetalhes"));
+const Passeios = lazy(() => import("./pages/Passeios"));
+const PasseioDetalhes = lazy(() => import("./pages/PasseioDetalhes"));
 
 const PAPEIS_FERRAMENTAS = ["GESTOR", "MODERADOR", "ADMIN"] as const;
 const PAPEIS_MODERADORES = ["MODERADOR", "ADMIN"] as const;
@@ -48,6 +52,10 @@ function App() {
           <Route path="/privacidade" element={<Privacidade />} />
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:id" element={<Publicacao />} />
+          <Route path="/dicas" element={<Dicas />} />
+          <Route path="/dicas/:id" element={<DicaDetalhes />} />
+          <Route path="/passeios" element={<Passeios />} />
+          <Route path="/passeios/:id" element={<PasseioDetalhes />} />
 
           <Route element={<RotaProtegida />}>
             <Route path="/roteiros" element={<Roteiros />} />

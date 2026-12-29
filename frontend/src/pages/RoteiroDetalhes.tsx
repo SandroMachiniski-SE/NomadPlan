@@ -14,6 +14,8 @@ import PainelOrcamento from "../components/roteiro/PainelOrcamento";
 import ChecklistDoRoteiro from "../components/roteiro/ChecklistDoRoteiro";
 import NotasDoRoteiro from "../components/roteiro/NotasDoRoteiro";
 import Colaboradores from "../components/roteiro/Colaboradores";
+import DicasDaParada from "../components/dicas/DicasDaParada";
+import { useDicasDoRoteiro } from "../services/dicas";
 import SugestoesDeCidade from "../components/SugestoesDeCidade";
 import CampoPonto from "../components/roteiro/CampoPonto";
 import CartoesDePontos from "../components/roteiro/CartoesDePontos";
@@ -389,6 +391,7 @@ function RoteiroDetalhes() {
   const podeEditar = meuPapel !== "LEITOR";
 
   const itens: ItemRoteiro[] = roteiro?.itens ?? [];
+  const dicas = useDicasDoRoteiro(roteiro?.id, itens.flatMap((item) => item.idPonto ?? []));
   // Um dia só de estrada pode não ter parada nenhuma: conta até o último trecho da viagem de carro.
   const totalDias = roteiro
     ? contarDias(roteiro.itens, roteiro.dataInicio, roteiro.dataFim, Math.max(diasMinimos, ultimoDiaDeEstrada(roteiro.trechosDeEstrada)))
@@ -881,6 +884,12 @@ function RoteiroDetalhes() {
               </nav>
             )}
 
+            {dicas.doRoteiro.length > 0 && (
+              <div className="card card--pad">
+                <DicasDaParada dicas={dicas.doRoteiro} />
+              </div>
+            )}
+
             {itens.length === 0 && (
               <div className="empty">
                 <div className="empty__icon">
@@ -1057,6 +1066,8 @@ function RoteiroDetalhes() {
                                 )}
                               </div>
 
+                              {item.idPonto && <DicasDaParada dicas={dicas.porPonto.get(item.idPonto)} />}
+
                               <DetalhesDaParada
                                 idRoteiro={roteiro!.id}
                                 item={item}
@@ -1095,6 +1106,7 @@ function RoteiroDetalhes() {
                             </button>
                           )}
                         </div>
+                        {pernoite.idPonto && <DicasDaParada dicas={dicas.porPonto.get(pernoite.idPonto)} />}
                         <DetalhesDaParada
                           idRoteiro={roteiro!.id}
                           item={pernoite}

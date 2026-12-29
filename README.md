@@ -115,6 +115,7 @@ npx playwright test
 | [docs/api.md](docs/api.md) | Every API route, with permissions, parameters and responses |
 | [docs/dicionario-de-dados.md](docs/dicionario-de-dados.md) | Tables, columns, relationships and personal data |
 | [docs/operacao.md](docs/operacao.md) | Deployment, rollback, backup, restore, monitoring |
+| [docs/instagram.md](docs/instagram.md) | Connecting the NomadPlan Instagram account to pick Reels for the Dicas tab (Portuguese) |
 | [docs/seguranca.md](docs/seguranca.md) | Controls by OWASP Top 10 category and accepted risks |
 | [docs/relatorio-de-carga.md](docs/relatorio-de-carga.md) | Results of the 100-concurrent-user test |
 | [docs/requisitos.md](docs/requisitos.md) | Requirements, user stories and the business flows with the tests that verify them (Portuguese) |

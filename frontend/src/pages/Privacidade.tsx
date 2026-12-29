@@ -39,6 +39,10 @@ function Privacidade() {
             localização&rdquo;; a posição é usada na consulta e não é armazenada. Para descobrir onde você mora,
             ela é arredondada (cerca de 1 km) e guardamos só o município, nunca o ponto exato.
           </li>
+          <li>
+            <strong>Interesse em um passeio:</strong> nome, e-mail e, se você informar, telefone, período,
+            quantidade de pessoas e mensagem, com a data em que você autorizou o envio. Não é preciso ter conta.
+          </li>
         </ul>
 
         <h2>2. Para que usamos</h2>
@@ -60,6 +64,12 @@ function Privacidade() {
           Não vendemos seus dados. O nome do autor aparece junto às avaliações e aos roteiros que você
           decidir tornar públicos. Seu e-mail nunca é exibido a outros usuários. Dados podem ser
           compartilhados se houver obrigação legal.
+        </p>
+        <p>
+          Quando você pede informações sobre um passeio, os dados daquele formulário são repassados{" "}
+          <strong>só à empresa que organiza o passeio</strong>, para ela responder ao seu contato, e apenas se
+          você marcar a autorização. Não usamos esses dados para propaganda. Para pedir a exclusão deles, fale
+          conosco pelo canal da seção 8, com o e-mail que você usou no formulário.
         </p>
 
         <h2>5. Segurança</h2>
@@ -85,7 +95,8 @@ function Privacidade() {
         <h2>7. Por quanto tempo guardamos</h2>
         <p>
           Enquanto a conta existir. Após a exclusão, mantemos apenas registros anonimizados e os registros
-          de segurança exigidos para auditoria.
+          de segurança exigidos para auditoria. Os pedidos de informação sobre passeios ficam guardados até
+          você pedir a exclusão.
         </p>
 
         <h2>8. Contato</h2>

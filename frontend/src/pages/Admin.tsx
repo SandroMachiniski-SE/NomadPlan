@@ -6,10 +6,55 @@ import { extrairMensagemErro } from "../utils/erro";
 import { useAuth } from "../context/useAuth";
 import Icone from "../components/Icone";
 import GraficoUso from "../components/GraficoUso";
+import PainelConfiguracoes from "../components/admin/PainelConfiguracoes";
+import PainelDicas from "../components/admin/PainelDicas";
+import PainelInteresses from "../components/admin/PainelInteresses";
+import PainelParceiros from "../components/admin/PainelParceiros";
+import PainelPasseios from "../components/admin/PainelPasseios";
 
 const PAPEIS: TipoConta[] = ["VISITANTE", "MORADOR", "NEGOCIO", "GESTOR", "MODERADOR", "ADMIN"];
 
+const SECOES = [
+  { nome: "Visão geral", Painel: VisaoGeral },
+  { nome: "Dicas", Painel: PainelDicas },
+  { nome: "Parceiros", Painel: PainelParceiros },
+  { nome: "Passeios", Painel: PainelPasseios },
+  { nome: "Interesses", Painel: PainelInteresses },
+  { nome: "Configurações", Painel: PainelConfiguracoes },
+];
+
 function Admin() {
+  const [secao, setSecao] = useState(0);
+  const { nome, Painel } = SECOES[secao];
+
+  return (
+    <div className="container page">
+      <div className="page-head">
+        <div className="page-head__text">
+          <h1>Administração</h1>
+          <p className="page-head__sub">
+            Acompanhe as métricas, gerencie papéis e cuide das dicas e dos passeios de parceiros.
+          </p>
+        </div>
+      </div>
+
+      <div className="segmented admin-abas" role="group" aria-label="Seção da administração">
+        {SECOES.map((opcao, indice) => (
+          <button key={opcao.nome} type="button" aria-pressed={secao === indice} onClick={() => setSecao(indice)}>
+            {opcao.nome}
+          </button>
+        ))}
+      </div>
+
+      <section aria-label={nome}>
+        <Painel />
+      </section>
+    </div>
+  );
+}
+
+/** Métricas, contas e log de auditoria. */
+function VisaoGeral() {
   const { usuario: usuarioLogado } = useAuth();
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
   const [logs, setLogs] = useState<LogAuditoria[]>([]);
@@ -77,11 +122,7 @@ function Admin() {
 
 
   if (carregando) {
-    return (
-      <div className="container page">
-        <p className="loading">Carregando painel administrativo...</p>
-      </div>
-    );
+    return <p className="loading">Carregando painel administrativo...</p>;
   }
 
   const cartoesMetricas = metricas
@@ -100,16 +141,7 @@ function Admin() {
     : [];
 
   return (
-    <div className="container page">
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1>Administração</h1>
-          <p className="page-head__sub">
-            Acompanhe as métricas da plataforma, gerencie papéis e consulte o log de auditoria.
-          </p>
-        </div>
-      </div>
-
+    <>
       {erro && (
         <div className="alert alert--error" role="alert">
           <Icone nome="alerta" />
@@ -242,7 +274,7 @@ function Admin() {
           </table>
         </div>
       </section>
-    </div>
+    </>
   );
 }
 

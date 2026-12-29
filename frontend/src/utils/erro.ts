@@ -17,3 +17,8 @@ export function extrairMensagemErro(err: unknown, mensagemPadrao: string): strin
 
   return mensagemPadrao;
 }
+
+/** A API respondeu 404 (e não uma falha de rede ou do servidor). */
+export function ehNaoEncontrado(err: unknown): boolean {
+  return (err as { response?: { status?: number } } | null)?.response?.status === 404;
+}
