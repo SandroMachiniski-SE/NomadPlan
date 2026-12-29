@@ -11,6 +11,8 @@ import { BRASILIA, estradaReta, instalarViagemFalsa, JOINVILLE, noKm, prepararBr
 // Segunda-feira 9h (local) fixa.
 const INICIO = new Date(2026, 9, 26, 9, 0, 0).toISOString();
 
+const semCodigo = (preparos: { codigoIbge: number }[]) => preparos.map(({ codigoIbge: _codigo, ...resto }) => resto);
+
 describe("viagem de carro no gerador de roteiro", () => {
   let servidor: ServidorDeTeste;
   let api: ReturnType<typeof criarCliente>;
@@ -500,7 +502,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       const r = await gerar(token, { etapas: [{ cidade: "Itajaí", dias: 1 }], viagemDeCarro: {} });
 
       assert.equal(r.status, 200, JSON.stringify(r.corpo));
-      assert.deepEqual(r.corpo.viagemDeCarro.preparos, [{ cidade: "Itajaí", uf: "SC", estado: "preparando", pontos: 0 }]);
+      assert.deepEqual(semCodigo(r.corpo.viagemDeCarro.preparos), [{ cidade: "Itajaí", uf: "SC", estado: "preparando", pontos: 0 }]);
       assert.ok(r.corpo.avisos.includes(avisoDePreparo("Itajaí")), JSON.stringify(r.corpo.avisos));
       assert.ok(!r.corpo.avisos.some((a: string) => a.startsWith("Ainda não há pontos cadastrados")));
       assert.equal((await esperarPreparo(token, "Itajaí", "SC")).estado, "pronta");
@@ -514,7 +516,7 @@ describe("viagem de carro no gerador de roteiro", () => {
 
       const r = await gerar(token, { etapas: [{ cidade: "Penha", dias: 1 }], viagemDeCarro: {} });
 
-      assert.deepEqual(r.corpo.viagemDeCarro.preparos, [{ cidade: "Penha", uf: "SC", estado: "preparando", pontos: 2 }]);
+      assert.deepEqual(semCodigo(r.corpo.viagemDeCarro.preparos), [{ cidade: "Penha", uf: "SC", estado: "preparando", pontos: 2 }]);
       // Com 2 lugares, o aviso não diz que não há nenhum.
       assert.ok(
         r.corpo.avisos.includes(
@@ -532,7 +534,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       const r = await gerar(token, { etapas: [{ cidade: "Penha Sem Carro", dias: 1 }] });
 
       assert.equal(r.status, 200, JSON.stringify(r.corpo));
-      assert.deepEqual(r.corpo.preparos, [{ cidade: "Penha Sem Carro", uf: "SC", estado: "preparando", pontos: 0 }]);
+      assert.deepEqual(semCodigo(r.corpo.preparos), [{ cidade: "Penha Sem Carro", uf: "SC", estado: "preparando", pontos: 0 }]);
       assert.ok(r.corpo.avisos.includes(avisoDePreparo("Penha Sem Carro")), JSON.stringify(r.corpo.avisos));
       assert.ok(!r.corpo.avisos.some((aviso: string) => aviso.startsWith("Ainda não há pontos cadastrados")));
       assert.equal((await esperarPreparo(token, "Penha Sem Carro", "SC")).estado, "pronta");
@@ -572,7 +574,7 @@ describe("viagem de carro no gerador de roteiro", () => {
       // Nova geração (ou a troca de um pernoite): não baixa a cidade de novo.
       const r = await gerar(token, { etapas: [{ cidade: "Piçarras", dias: 1 }], viagemDeCarro: {} });
 
-      assert.deepEqual(r.corpo.viagemDeCarro.preparos, [{ cidade: "Piçarras", uf: "SC", estado: "poucos", pontos: 1 }]);
+      assert.deepEqual(semCodigo(r.corpo.viagemDeCarro.preparos), [{ cidade: "Piçarras", uf: "SC", estado: "poucos", pontos: 1 }]);
       assert.ok(
         r.corpo.avisos.includes("O OpenStreetMap tem poucos lugares em Piçarras; cadastre os que você conhece pelo mapa da busca."),
         JSON.stringify(r.corpo.avisos),
@@ -591,7 +593,7 @@ describe("viagem de carro no gerador de roteiro", () => {
 
       const r = await gerar(token, { etapas: [{ cidade: "Barra Velha", dias: 1 }], viagemDeCarro: {} });
 
-      assert.deepEqual(r.corpo.viagemDeCarro.preparos, [{ cidade: "Barra Velha", uf: "SC", estado: "erro", pontos: 0 }]);
+      assert.deepEqual(semCodigo(r.corpo.viagemDeCarro.preparos), [{ cidade: "Barra Velha", uf: "SC", estado: "erro", pontos: 0 }]);
       assert.ok(r.corpo.avisos.includes("Não foi possível preparar Barra Velha agora; tente de novo em alguns minutos."));
       assert.equal(chamadasAntes, 3);
       assert.equal(chamadasDePreparo("Barra Velha"), chamadasAntes);

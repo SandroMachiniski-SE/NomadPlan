@@ -122,6 +122,8 @@ async function atualizarExistente(
 export async function importarPontosOsm(
   pontos: PontoParaImportar[],
   agora: Date = new Date(),
+  /** Cidade exata dos pontos, quando já se sabe (cidades de outros países); sem ela, é achada pelo nome. */
+  codigoMunicipio?: number,
 ): Promise<ResumoImportacaoOsm> {
   const resumo: ResumoImportacaoOsm = { criados: 0, complementados: 0, vinculados: 0, semMudanca: 0, ignorados: 0 };
 
@@ -137,6 +139,8 @@ export async function importarPontosOsm(
   const semVinculo = await prisma.pontoTuristico.findMany({
     where: {
       idOsm: null,
+      // Sem isto, um ponto de "Santa Rosa" no Brasil viraria o de mesmo nome da Santa Rosa argentina.
+      ...(codigoMunicipio !== undefined ? { codigoMunicipio } : {}),
       status: { not: StatusPonto.REJEITADO },
       OR: cidades.map((cidade) => ({ cidade: { equals: cidade, mode: "insensitive" as const } })),
     },
@@ -181,6 +185,7 @@ export async function importarPontosOsm(
         descricao: ponto.descricao,
         categoria: ponto.categoria,
         cidade: ponto.cidade,
+        codigoMunicipio: codigoMunicipio ?? null,
         endereco: ponto.endereco,
         latitude: ponto.latitude,
         longitude: ponto.longitude,
@@ -203,7 +208,7 @@ export async function importarPontosOsm(
     resumo.criados += count;
   }
 
-  await ligarPontosSemCidade(cidades);
+  if (codigoMunicipio === undefined) await ligarPontosSemCidade(cidades);
 
   return resumo;
 }

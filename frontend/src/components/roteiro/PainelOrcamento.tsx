@@ -3,6 +3,9 @@ import api from "../../services/api";
 import type { ResumoOrcamentoRoteiro } from "../../types/roteiro";
 import { extrairMensagemErro } from "../../utils/erro";
 import { aceitarDigitacaoDeValor, formatarMoeda, lerValorEmCentavos } from "../../utils/formatar";
+import { paisPelaSigla } from "../../constants/paises";
+import { useCotacoes } from "../../services/cambio";
+import { CAMBIO_DE_RUA_DIFERENTE, descreverCotacao, formatarNaMoeda, nomeDaMoeda } from "../../utils/cambio";
 import { rotuloDoDia } from "../../utils/roteiro";
 
 interface PainelOrcamentoProps {
@@ -11,6 +14,8 @@ interface PainelOrcamentoProps {
   dataInicio: string | null;
   /** Quantas pessoas viajam (o custo "por pessoa" das paradas é multiplicado por este número). */
   numeroPessoas?: number;
+  /** Países do roteiro: as moedas deles vêm primeiro na troca de moeda. */
+  paises?: string[];
   aoSalvar: () => void | Promise<void>;
   somenteLeitura?: boolean;
 }
@@ -22,6 +27,7 @@ function PainelOrcamento({
   resumo,
   dataInicio,
   numeroPessoas = 1,
+  paises = [],
   aoSalvar,
   somenteLeitura = false,
 }: PainelOrcamentoProps) {
@@ -33,6 +39,16 @@ function PainelOrcamento({
   const [erroPessoas, setErroPessoas] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // A conta e o teto são sempre em reais; a outra moeda é só um jeito de ver os mesmos valores.
+  const [moeda, setMoeda] = useState("BRL");
+  const cotacoes = useCotacoes();
+  const cotacao = cotacoes.find((c) => c.moeda === moeda);
+  const formatar = (centavos: number) => (cotacao ? formatarNaMoeda(centavos, cotacao) : formatarMoeda(centavos));
+  const moedasDaViagem = paises.map((sigla) => paisPelaSigla(sigla).moeda);
+  const opcoesDeMoeda = [...cotacoes]
+    .sort((a, b) => Number(moedasDaViagem.includes(b.moeda)) - Number(moedasDaViagem.includes(a.moeda)))
+    .map((c) => c.moeda);
 
   const dias = Object.keys(resumo.porDia)
     .map(Number)
@@ -95,10 +111,31 @@ function PainelOrcamento({
     <section className="card card--pad stack" aria-labelledby="titulo-orcamento">
       <h2 id="titulo-orcamento">Orçamento</h2>
 
+      {opcoesDeMoeda.length > 0 && (
+        <label className="field">
+          <span>Ver valores em</span>
+          <select value={cotacao ? moeda : "BRL"} onChange={(e) => setMoeda(e.target.value)}>
+            <option value="BRL">Real (BRL)</option>
+            {opcoesDeMoeda.map((opcao) => (
+              <option key={opcao} value={opcao}>
+                {nomeDaMoeda(opcao)} ({opcao})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <div className="orcamento__total">
         <span className="muted">Previsto na viagem</span>
-        <strong data-testid="orcamento-total">{formatarMoeda(resumo.totalCentavos)}</strong>
+        <strong data-testid="orcamento-total">{formatar(resumo.totalCentavos)}</strong>
       </div>
+
+      {cotacao && (
+        <p className="muted small">
+          {formatarMoeda(resumo.totalCentavos)} em reais. Cotação oficial: {descreverCotacao(cotacao)}.
+          {CAMBIO_DE_RUA_DIFERENTE.has(moeda) && " Neste país, o câmbio do dia a dia pode ser bem diferente do oficial."}
+        </p>
+      )}
 
       {resumo.orcamentoCentavos !== null && (
         <>
@@ -115,8 +152,8 @@ function PainelOrcamento({
 
           <p className={estourou ? "orcamento__saldo orcamento__saldo--estourou" : "orcamento__saldo"}>
             {estourou
-              ? `Acima do teto em ${formatarMoeda(-(resumo.restanteCentavos ?? 0))}`
-              : `Ainda cabem ${formatarMoeda(resumo.restanteCentavos ?? 0)} de ${formatarMoeda(resumo.orcamentoCentavos)}`}
+              ? `Acima do teto em ${formatar(-(resumo.restanteCentavos ?? 0))}`
+              : `Ainda cabem ${formatar(resumo.restanteCentavos ?? 0)} de ${formatar(resumo.orcamentoCentavos)}`}
           </p>
         </>
       )}
@@ -124,7 +161,7 @@ function PainelOrcamento({
       {(resumo.combustivelCentavos ?? 0) > 0 && (
         <div className="orcamento__total">
           <span className="muted">Combustível da viagem de carro</span>
-          <strong>{formatarMoeda(resumo.combustivelCentavos ?? 0)}</strong>
+          <strong>{formatar(resumo.combustivelCentavos ?? 0)}</strong>
         </div>
       )}
 
@@ -133,7 +170,7 @@ function PainelOrcamento({
           {dias.map((dia) => (
             <li key={dia}>
               <span>{rotuloDoDia(dia, dataInicio)}</span>
-              <strong>{formatarMoeda(resumo.porDia[dia])}</strong>
+              <strong>{formatar(resumo.porDia[dia])}</strong>
             </li>
           ))}
         </ul>

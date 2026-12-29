@@ -4,6 +4,9 @@ import type { ItemRoteiro, PeriodoDoDia } from "../../types/roteiro";
 import { extrairMensagemErro } from "../../utils/erro";
 import { aceitarDigitacaoDeValor, formatarMoeda, lerValorEmCentavos } from "../../utils/formatar";
 import { nomeDoItem, ROTULO_PERIODO } from "../../utils/roteiro";
+import { paisPelaSigla } from "../../constants/paises";
+import { useCotacoes } from "../../services/cambio";
+import { descreverCotacao, formatarNaMoeda } from "../../utils/cambio";
 import Icone from "../Icone";
 import type { Posicao } from "../MapaDeLocalizacao";
 import LocalDaParada from "./LocalDaParada";
@@ -27,6 +30,9 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false,
   numeroPessoas = 1,
   cidadeDoMapa = "",
 }: DetalhesDaParadaProps) {
+  // Parada em outro país: o valor em reais vem acompanhado do valor na moeda de lá.
+  const { moeda } = paisPelaSigla(item.pais);
+  const cotacao = useCotacoes(moeda !== "BRL").find((c) => c.moeda === moeda);
   const [editando, setEditando] = useState(false);
   const [observacao, setObservacao] = useState(item.observacao ?? "");
   const [custo, setCusto] = useState(
@@ -94,6 +100,8 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false,
     }
   }
 
+  const centavosDigitados = lerValorEmCentavos(custo);
+
   if (editando) {
     return (
       <form onSubmit={aoEnviar} className="form detalhes-parada">
@@ -149,6 +157,12 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false,
               aria-label={`Custo previsto de ${nomeDoItem(item)}`}
             />
             <span className="field__hint">Só números, com vírgula para os centavos.</span>
+            {cotacao && (
+              <span className="field__hint">
+                {centavosDigitados ? `Cerca de ${formatarNaMoeda(centavosDigitados, cotacao)}. ` : ""}
+                {descreverCotacao(cotacao)}.
+              </span>
+            )}
           </label>
 
           <div className="stack stack--sm">
@@ -219,6 +233,13 @@ function DetalhesDaParada({ idRoteiro, item, aoSalvar, somenteLeitura = false,
                 ? ` por pessoa (${formatarMoeda(item.custoCentavos * numeroPessoas)} no total)`
                 : " por pessoa"
               : ""}
+          </span>
+        )}
+
+        {item.custoCentavos != null && item.custoCentavos > 0 && cotacao && (
+          <span className="muted small">
+            Cerca de {formatarNaMoeda(item.custoCentavos, cotacao)}
+            {item.custoPorPessoa ? " por pessoa" : ""} ({descreverCotacao(cotacao)})
           </span>
         )}
 

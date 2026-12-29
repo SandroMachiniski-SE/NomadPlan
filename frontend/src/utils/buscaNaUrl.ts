@@ -1,10 +1,15 @@
+import { paisPelaSigla } from "../constants/paises";
 import type { Ordenacao } from "../types/ponto";
 
 // A busca da página inicial fica no endereço (?cidade=Joinville&categoria=Cultura): voltar dos
 // detalhes de um lugar, ou recarregar a página, refaz a mesma busca com os mesmos filtros.
 
 export interface FiltrosDaBusca {
+  /** País escolhido nos botões ("BR", "AR"). */
+  pais: string;
   cidade: string;
+  /** Código da cidade escolhida na busca, em outro país; vazio quando o nome foi só digitado. */
+  codigoCidade: string;
   categoria: string;
   busca: string;
   acessibilidade: string;
@@ -31,7 +36,9 @@ export interface BuscaSalva {
 }
 
 export const FILTROS_VAZIOS: FiltrosDaBusca = {
+  pais: "BR",
   cidade: "",
+  codigoCidade: "",
   categoria: "",
   busca: "",
   acessibilidade: "",
@@ -46,7 +53,7 @@ export const FILTROS_VAZIOS: FiltrosDaBusca = {
 const ORDENACOES: Ordenacao[] = ["relevancia", "distancia", "nome", "avaliacao"];
 const NOTAS_MINIMAS = ["3", "4", "4.5"];
 const RAIOS_KM = ["5", "10", "25", "50"];
-const CHAVES_DA_BUSCA = ["cidade", "categoria", "busca", "acessibilidade", "faixaPreco", "notaMinima", "abertoAgora", "ordenar", "lat", "lng"];
+const CHAVES_DA_BUSCA = ["pais", "cidade", "categoria", "busca", "acessibilidade", "faixaPreco", "notaMinima", "abertoAgora", "ordenar", "lat", "lng"];
 const CHAVE_DA_ULTIMA_BUSCA = "nomadplan.ultimaBusca";
 
 /** Parâmetros que a API /pontos recebe: pelo texto (cidade, nome...) ou pela região enquadrada no mapa. */
@@ -59,8 +66,14 @@ export function parametrosDaBusca(filtros: FiltrosDaBusca, area?: AreaBuscada): 
     params.lng = String(area.longitude);
     params.raioKm = String(Math.min(200, Math.max(0.3, Number(area.raioKm.toFixed(2)))));
     params.limite = "100";
-  } else if (filtros.cidade.trim()) {
-    params.cidade = filtros.cidade.trim();
+  } else {
+    const cidade = filtros.cidade.trim();
+    const foraDoBrasil = filtros.pais !== "BR";
+
+    if (cidade) params.cidade = cidade;
+    if (cidade && foraDoBrasil && filtros.codigoCidade) params.codigoCidade = filtros.codigoCidade;
+    // No Brasil, o nome da cidade já basta; perto de mim vale dos dois lados da fronteira.
+    if (foraDoBrasil || (!cidade && !filtros.localizacao)) params.pais = filtros.pais;
   }
 
   if (filtros.categoria.trim()) params.categoria = filtros.categoria.trim();
@@ -114,8 +127,12 @@ export function lerEnderecoDaBusca(endereco: URLSearchParams): BuscaSalva | null
   const notaMinima = endereco.get("notaMinima") ?? "";
   const raioTexto = endereco.get("raioKm") ?? "";
 
+  const codigoCidade = endereco.get("codigoCidade") ?? "";
+
   const filtros: FiltrosDaBusca = {
+    pais: paisPelaSigla(endereco.get("pais")).sigla,
     cidade: pelaArea ? "" : (endereco.get("cidade") ?? ""),
+    codigoCidade: !pelaArea && /^\d+$/.test(codigoCidade) ? codigoCidade : "",
     categoria: endereco.get("categoria") ?? "",
     busca: endereco.get("busca") ?? "",
     acessibilidade: endereco.get("acessibilidade") ?? "",

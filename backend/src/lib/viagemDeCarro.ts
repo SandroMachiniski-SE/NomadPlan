@@ -7,7 +7,15 @@ import { resumirCidades, type ResumoOsm } from "./resumoOsm";
 import { dividirEmDias, type CandidatoDePernoite, type DivisaoDaPerna } from "./divisaoEmDias";
 import type { EtapaDoRoteiro } from "./recomendacao";
 import { estimarCombustivel } from "./combustivel";
-import { consultarPreparo, PONTOS_PARA_CIDADE_PRONTA, pontosDaCidade, prepararCidade } from "./cidadesSobDemanda";
+import {
+  consultarPreparo,
+  consultarPreparoDeFora,
+  PONTOS_PARA_CIDADE_PRONTA,
+  pontosDaCidade,
+  prepararCidade,
+  prepararCidadeDeFora,
+} from "./cidadesSobDemanda";
+import { cidadeDeFora, contarLugaresDaCidadeDeFora, type CidadeDeFora } from "./cidadesDeFora";
 
 // Viagem de carro saindo de casa: cada perna (casa → 1ª cidade, …) é dividida em dias de estrada
 // com pernoite, e o trecho que chega a uma cidade é descontado do 1º dia nela quando sobram ao
@@ -273,6 +281,10 @@ export async function resolverEntradaDaViagem(
     const porCodigo = etapa.codigoIbge ? await municipioPorCodigo(etapa.codigoIbge) : null;
     const achados = etapa.codigoIbge ? (porCodigo ? [porCodigo] : []) : await procurarMunicipio(etapa.cidade);
     const nome = separarUf(etapa.cidade).nome;
+
+    if (etapa.codigoIbge && !porCodigo && (await cidadeDeFora(etapa.codigoIbge))) {
+      throw new ErroDaViagem("A viagem de carro ainda fica dentro do Brasil. Tire a cidade de outro país ou desmarque a viagem de carro.");
+    }
 
     // Pelo código (salvamento): o nome não veio, então a mensagem cita o código.
     if (etapa.codigoIbge && !porCodigo) {
@@ -592,7 +604,9 @@ export async function planejarViagemDeCarro(
 
 export interface PreparoDoDestino {
   cidade: string;
-  uf: string;
+  /** Nula nas cidades de outros países, acompanhadas pelo código. */
+  uf: string | null;
+  codigoIbge: number;
   /**
    * ocupado: outras cidades já estão sendo preparadas (o limite de preparos simultâneos);
    * poucos e erro: um preparo recente já terminou assim e não é refeito tão cedo.
@@ -604,29 +618,36 @@ export interface PreparoDoDestino {
 
 /**
  * Cidades da viagem sem pontos para visitar (ex.: Rio de Janeiro na primeira viagem para lá):
- * dispara o preparo sob demanda de cada uma, o mesmo de "Buscar outra cidade do Brasil".
+ * dispara o preparo sob demanda de cada uma, o mesmo de "Buscar outra cidade".
  */
-export async function prepararDestinosSemPontos(etapas: Municipio[], idUsuario: number): Promise<PreparoDoDestino[]> {
+export async function prepararDestinosSemPontos(etapas: (Municipio | CidadeDeFora)[], idUsuario: number): Promise<PreparoDoDestino[]> {
   const preparos: PreparoDoDestino[] = [];
 
   for (const etapa of etapas) {
-    const pontos = await pontosDaCidade(etapa.cidade, etapa.latitude, etapa.longitude);
+    const deFora = "pais" in etapa ? etapa : null;
+    const uf = "uf" in etapa ? etapa.uf : null;
+    const pontos = deFora
+      ? await contarLugaresDaCidadeDeFora(deFora)
+      : await pontosDaCidade(etapa.cidade, etapa.latitude, etapa.longitude);
 
     if (pontos >= PONTOS_PARA_CIDADE_PRONTA) continue;
-    if (preparos.some((p) => p.cidade === etapa.cidade && p.uf === etapa.uf)) continue;
+    if (preparos.some((p) => p.codigoIbge === etapa.codigoIbge)) continue;
 
+    const dados = { cidade: etapa.cidade, uf, codigoIbge: etapa.codigoIbge, pontos };
     // Um preparo que terminou há pouco (guardado por 30 min) não é refeito a cada nova geração:
     // pronto com menos de 3 pontos quer dizer que o OpenStreetMap tem poucos lugares ali.
-    const anterior = consultarPreparo(etapa.cidade, etapa.uf);
+    const anterior = deFora ? consultarPreparoDeFora(etapa.codigoIbge) : consultarPreparo(etapa.cidade, uf!);
 
     if (anterior && anterior.estado !== "preparando") {
-      preparos.push({ cidade: etapa.cidade, uf: etapa.uf, estado: anterior.estado === "pronta" ? "poucos" : "erro", pontos });
+      preparos.push({ ...dados, estado: anterior.estado === "pronta" ? "poucos" : "erro" });
       continue;
     }
 
-    const resultado = await prepararCidade(etapa.cidade, etapa.uf, etapa.latitude, etapa.longitude, idUsuario, pontos);
+    const resultado = deFora
+      ? await prepararCidadeDeFora(deFora, idUsuario, pontos)
+      : await prepararCidade(etapa.cidade, uf!, etapa.latitude, etapa.longitude, idUsuario, pontos);
 
-    preparos.push({ cidade: etapa.cidade, uf: etapa.uf, estado: resultado.situacao, pontos });
+    preparos.push({ ...dados, estado: resultado.situacao });
   }
 
   return preparos;

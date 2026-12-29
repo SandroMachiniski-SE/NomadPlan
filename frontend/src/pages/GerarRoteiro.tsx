@@ -221,7 +221,8 @@ function GerarRoteiro() {
       }
     }
 
-    // O que se digita é o relógio de Brasília, o mesmo em que o servidor calcula as chegadas.
+    // O horário é um plano no relógio da cidade visitada. As contas (aqui e no servidor) usam o relógio de
+    // Brasília do começo ao fim, então as 9h digitadas voltam como 9h, em qualquer país.
     const inicioEmBrasilia = inicio ? instanteEmBrasilia(inicio) : null;
 
     try {
@@ -414,7 +415,7 @@ function GerarRoteiro() {
               aria-expanded={escolhendoCidade}
             >
               <Icone nome="globo" />
-              Buscar outra cidade do Brasil
+              Buscar outra cidade ou país
             </button>
             <span className="field__hint">
               {totalDias} {totalDias === 1 ? "dia" : "dias"} no total
@@ -460,7 +461,7 @@ function GerarRoteiro() {
               Início do passeio <span className="field__optional">(opcional)</span>
             </span>
             <input type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} />
-            <span className="field__hint">Horário de Brasília. Sem data, começamos no próximo horário comercial.</span>
+            <span className="field__hint">No relógio da cidade visitada. Sem data, começamos no próximo horário comercial.</span>
           </label>
 
           <div className="field">
@@ -541,9 +542,10 @@ function GerarRoteiro() {
 
           {preparos.map((p) => (
             <PreparoDoDestino
-              key={`${geracao}-${p.cidade}-${p.uf}`}
+              key={`${geracao}-${p.cidade}-${p.uf ?? p.codigoIbge}`}
               cidade={p.cidade}
               uf={p.uf}
+              codigoIbge={p.codigoIbge}
               estadoInicial={p.estado}
               aoGerarDeNovo={() => gerar(escolhas, decisoes)}
               desativado={gerando}

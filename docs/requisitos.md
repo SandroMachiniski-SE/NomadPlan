@@ -40,6 +40,7 @@ pasta `e2e/testes/`) que percorre a história no navegador.
 | H11 | Como administrador, quero ver o log de auditoria e as métricas de uso, para acompanhar o sistema. | RF19, RF20, RF28 | `06-administracao` |
 | H14 | Como visitante, quero ver dicas escolhidas pela equipe e pedir informação sobre passeios de parceiros, para me inspirar e falar com quem organiza. | (extensão) | `16-dicas-e-passeios` |
 | H12 | Como usuária, quero baixar meus dados e excluir a minha conta, para exercer os direitos da LGPD. | RNF13 | `05-perfil-e-privacidade` |
+| H13 | Como turista, quero escolher o país antes de buscar, ver a cotação da moeda de lá e já receber a lista de documentos, para planejar uma viagem pela América do Sul. | RF08, RF11, RF12 | `15-america-do-sul` |
 
 ## Fluxos de negócio completos
 

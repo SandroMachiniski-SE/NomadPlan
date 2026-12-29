@@ -32,6 +32,20 @@ describe("busca guardada no endereço da página", () => {
     });
   });
 
+  it("a cidade de outro país vai com o código e o país", () => {
+    const filtros = { ...FILTROS_VAZIOS, pais: "PE", cidade: "Cusco", codigoCidade: "103941584" };
+    const endereco = enderecoDaBusca(parametrosDaBusca(filtros), { pelaArea: false, mapa: false });
+
+    expect(endereco.toString()).toBe("cidade=Cusco&codigoCidade=103941584&pais=PE");
+    expect(lerEnderecoDaBusca(endereco)?.filtros).toEqual(filtros);
+  });
+
+  it("sem cidade, a busca vale para o país escolhido; sigla estranha no endereço vira Brasil", () => {
+    expect(parametrosDaBusca(FILTROS_VAZIOS)).toEqual({ pais: "BR" });
+    expect(parametrosDaBusca({ ...FILTROS_VAZIOS, pais: "UY" })).toEqual({ pais: "UY" });
+    expect(lerEnderecoDaBusca(new URLSearchParams("pais=XX&codigoCidade=abc"))?.filtros).toEqual(FILTROS_VAZIOS);
+  });
+
   it("a busca perto de mim guarda a posição e o raio", () => {
     const filtros = { ...FILTROS_VAZIOS, localizacao: { lat: -26.3, lng: -48.85 }, raioKm: "25", ordenar: "distancia" as const };
     const lida = lerEnderecoDaBusca(enderecoDaBusca(parametrosDaBusca(filtros), { pelaArea: false, mapa: true }));

@@ -6,7 +6,9 @@ import type { PreparoDoDestinoPlanejado } from "../../types/viagem";
 
 interface PreparoDoDestinoProps {
   cidade: string;
-  uf: string;
+  uf: string | null;
+  /** Para as cidades de outros países, que não têm UF. */
+  codigoIbge?: number;
   estadoInicial: PreparoDoDestinoPlanejado["estado"];
   /** Gera a viagem de novo (com as mesmas escolhas) quando a cidade fica pronta. */
   aoGerarDeNovo: () => void;
@@ -17,7 +19,7 @@ interface PreparoDoDestinoProps {
 const INTERVALO_DE_CONSULTA_MS = 3000;
 
 /** Andamento do preparo de uma cidade de destino que ainda não tinha pontos. */
-function PreparoDoDestino({ cidade, uf, estadoInicial, aoGerarDeNovo, desativado = false }: PreparoDoDestinoProps) {
+function PreparoDoDestino({ cidade, uf, codigoIbge, estadoInicial, aoGerarDeNovo, desativado = false }: PreparoDoDestinoProps) {
   const [preparo, setPreparo] = useState<PreparoDaCidade | null>(
     estadoInicial === "ocupado" || estadoInicial === "poucos" ? null : { estado: estadoInicial },
   );
@@ -32,7 +34,7 @@ function PreparoDoDestino({ cidade, uf, estadoInicial, aoGerarDeNovo, desativado
 
     async function consultar() {
       try {
-        const atual = await consultarPreparoDaCidade(cidade, uf);
+        const atual = await consultarPreparoDaCidade(cidade, uf, codigoIbge);
 
         if (!ativo) return;
         setPreparo(atual);
@@ -50,7 +52,7 @@ function PreparoDoDestino({ cidade, uf, estadoInicial, aoGerarDeNovo, desativado
       ativo = false;
       clearTimeout(relogio);
     };
-  }, [cidade, uf, estadoInicial]);
+  }, [cidade, uf, codigoIbge, estadoInicial]);
 
   return (
     <div className="card preparo-destino" role="status">

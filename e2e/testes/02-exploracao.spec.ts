@@ -220,9 +220,9 @@ test.describe("explorar pelo mapa e escolher qualquer cidade", () => {
 
   test("a busca de cidade abre o painel e pede ao menos 2 letras", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Buscar outra cidade do Brasil" }).click();
+    await page.getByRole("button", { name: "Buscar outra cidade" }).click();
 
-    await expect(page.getByRole("heading", { name: "Qualquer cidade do Brasil" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Qualquer cidade: Brasil" })).toBeVisible();
     await page.getByLabel("Nome da cidade").fill("a");
     await page.getByRole("button", { name: "Buscar cidade" }).click();
 

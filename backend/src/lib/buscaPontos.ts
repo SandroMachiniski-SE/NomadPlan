@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { estaAbertoNoHorario } from "./horarios";
-import { variantesDaCidade } from "./cidades";
+import { cidadeDeFora, cidadeDigitada, lugaresDaCidadeDeFora, lugaresDoPais } from "./cidadesDeFora";
 import { distanciaMetros } from "./geo";
 import { procurarMunicipio } from "./municipios";
 
@@ -16,6 +16,10 @@ export type Ordenacao = (typeof ORDENACOES)[number];
 
 export interface FiltrosBusca {
   cidade?: string;
+  /** Cidade exata de outro país (vale no lugar do nome). */
+  codigoCidade?: number;
+  /** ISO 3166-1; sem ele, a busca vale para todos os países. */
+  pais?: string;
   categoria?: string;
   busca?: string;
   acessibilidade?: string;
@@ -45,6 +49,8 @@ export interface PontoBusca {
   descricao: string | null;
   categoria: string;
   cidade: string;
+  /** ISO 3166-1 da cidade; nulo no ponto sem cidade conhecida. */
+  pais: string | null;
   endereco: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -180,14 +186,22 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
     );
   }
 
-  if (filtros.cidade) {
+  if (filtros.pais) condicoes.push(lugaresDoPais(filtros.pais));
+
+  const digitada = filtros.cidade ? await cidadeDigitada(filtros.cidade, filtros.pais) : null;
+  // O código de um município do Brasil é ignorado aqui: a busca de lá continua pelo nome, com os arredores.
+  const deFora = (filtros.codigoCidade !== undefined ? await cidadeDeFora(filtros.codigoCidade) : null) ?? digitada?.deFora ?? null;
+
+  if (deFora) {
+    condicoes.push(lugaresDaCidadeDeFora(deFora));
+  } else if (filtros.cidade) {
     // "Florianopolis" ou "Joinville, SC" acham a cidade certa; o que não corresponde a uma
     // cidade inteira continua valendo como trecho do nome ("Florian").
-    const variantes = await variantesDaCidade(filtros.cidade);
+    const variantes = digitada!.variantes;
 
     const naCidade =
       variantes.length > 0
-        ? Prisma.sql`p.cidade IN (${Prisma.join(variantes)})`
+        ? Prisma.sql`(p.cidade IN (${Prisma.join(variantes)}) AND ${lugaresDoPais("BR")})`
         : parecido(Prisma.sql`p.cidade`, contem(filtros.cidade));
     const centro =
       filtros.arredoresKm !== undefined && !comCoordenadas ? await centroDaCidade(filtros.cidade, variantes) : null;
@@ -241,13 +255,15 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
       CASE WHEN ${regiao.naCidade} THEN 0 ELSE ST_Distance(p.geom, ${regiao.centro}) END, `
     : Prisma.empty;
 
-  const linhas = await prisma.$queryRaw<(PontoBusca & { totalGeral: number })[]>`
+  const linhas = await prisma.$queryRaw<(PontoBusca & { totalGeral: number; fuso: string | null })[]>`
     SELECT
       p.id, p.nome, p.descricao, p.categoria, p.cidade, p.endereco, p.latitude, p.longitude,
       p.faixa_preco AS "faixaPreco", p.acessibilidade, p.site_oficial AS "siteOficial",
       p.telefone_contato AS "telefoneContato", p.horario_funcionamento AS "horarioFuncionamento",
       p.imagem_url AS "imagemUrl", p.imagem_credito AS "imagemCredito", p.status::text AS status, p.selo_verificado AS "seloVerificado",
       a.media AS "mediaAvaliacao", COALESCE(a.total, 0) AS "totalAvaliacoes",
+      (SELECT m.fuso FROM municipio m WHERE m.codigo_ibge = p.codigo_municipio) AS fuso,
+      (SELECT m.pais FROM municipio m WHERE m.codigo_ibge = p.codigo_municipio) AS pais,
       COUNT(*) OVER()::int AS "totalGeral"
       ${distancia}
     ${deOndeBuscar}
@@ -260,11 +276,11 @@ export async function buscarPontos(filtros: FiltrosBusca): Promise<ResultadoBusc
 
   const dados = (
     filtros.abertoAgora
-      ? linhas.filter((linha) => estaAbertoNoHorario(linha.horarioFuncionamento, agora))
+      ? linhas.filter((linha) => estaAbertoNoHorario(linha.horarioFuncionamento, agora, linha.fuso ?? undefined))
       : linhas
   )
     .slice(0, filtros.limite)
-    .map(({ totalGeral: _total, ...linha }) => ({
+    .map(({ totalGeral: _total, fuso: _fuso, ...linha }) => ({
       ...linha,
       totalAvaliacoes: Number(linha.totalAvaliacoes),
       ...(linha.distanciaMetros !== undefined ? { distanciaMetros: Number(linha.distanciaMetros) } : {}),

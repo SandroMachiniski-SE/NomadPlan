@@ -46,6 +46,8 @@ export default defineConfig({
         SMTP_HOST: "",
         // Nenhum teste vai à internet: sem o Nominatim, a busca de cidades usa os municípios do banco.
         NOMINATIM_URL: "http://127.0.0.1:9/search",
+        // Sem o serviço de câmbio, as telas mostram só os reais.
+        CAMBIO_URL: "http://127.0.0.1:9/rates",
         // Rotas só do cache gravado pelo e2e:preparar: uma rota fora dele falha em vez de ir à internet.
         OSRM_URL: "http://127.0.0.1:9",
         // O preparo de cidades novas também não vai à internet: no E2E ele falha logo, com a mensagem.

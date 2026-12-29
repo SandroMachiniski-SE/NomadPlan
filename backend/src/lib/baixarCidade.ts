@@ -1,5 +1,6 @@
 import {
   consultaOverpass,
+  consultaOverpassEmVolta,
   diferenciarNomesRepetidos,
   pontoDoElemento,
   removerDuplicadosOsm,
@@ -41,11 +42,8 @@ export async function buscarJson<T>(url: string, corpo?: URLSearchParams): Promi
   return (await resposta.json()) as T;
 }
 
-async function baixarElementos(cidade: string, uf: string): Promise<ElementoOsm[]> {
-  const { elements } = await buscarJson<{ elements: ElementoOsm[] }>(
-    OVERPASS_URL,
-    new URLSearchParams({ data: consultaOverpass(cidade, uf) }),
-  );
+async function baixarElementos(consulta: string): Promise<ElementoOsm[]> {
+  const { elements } = await buscarJson<{ elements: ElementoOsm[] }>(OVERPASS_URL, new URLSearchParams({ data: consulta }));
 
   return elements;
 }
@@ -180,18 +178,29 @@ export interface CidadeBaixada {
   elementosLidos: number;
 }
 
+async function pontosDosElementos(elementos: ElementoOsm[], cidade: string): Promise<PontoParaImportar[]> {
+  return enriquecer(
+    diferenciarNomesRepetidos(removerDuplicadosOsm(elementos.flatMap((elemento) => pontoDoElemento(elemento, cidade) ?? []))),
+  );
+}
+
+/** Baixa os lugares em volta de uma cidade de outro país; vazio quando o OpenStreetMap não tem nenhum. */
+export async function baixarLugaresEmVolta(
+  cidade: { cidade: string; pais: string; latitude: number; longitude: number },
+  raioKm: number,
+): Promise<PontoParaImportar[]> {
+  return pontosDosElementos(await baixarElementos(consultaOverpassEmVolta(cidade, raioKm)), cidade.cidade);
+}
+
 /** Baixa os lugares da cidade; devolve null quando o OpenStreetMap não tem nenhum (nome ou UF errados). */
 export async function baixarDadosDaCidade(cidade: string, uf: string): Promise<CidadeBaixada | null> {
-  const elementos = await baixarElementos(cidade, uf);
+  const elementos = await baixarElementos(consultaOverpass(cidade, uf));
 
   if (elementos.length === 0) {
     return null;
   }
 
-  const lidos = diferenciarNomesRepetidos(
-    removerDuplicadosOsm(elementos.flatMap((elemento) => pontoDoElemento(elemento, cidade) ?? [])),
-  );
-  const pontos = await enriquecer(lidos);
+  const pontos = await pontosDosElementos(elementos, cidade);
 
   return {
     elementosLidos: elementos.length,

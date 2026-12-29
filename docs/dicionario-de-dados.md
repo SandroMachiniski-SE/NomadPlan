@@ -90,7 +90,7 @@ Um trecho dirigido da viagem de carro de um roteiro salvo: um dia só de estrada
 
 Os 5.571 municípios do IBGE (`npm run municipios:importar`, de `backend/prisma/dados/municipios.json`; fonte: kelvins/municipios-brasileiros, MIT, a partir do IBGE). `codigo_ibge` (PK), `nome`, `nome_normalizado` (sem acento, para a busca), `uf`, `latitude`, `longitude` (sede), `geom` (gerada, GIST), `resumo_osm` (JSON com até 40 hospedagens e 10 atrações a até 8 km da sede, e os totais) e `resumo_em` (o resumo vale 30 dias). Índice comum em (`nome_normalizado`, `uf`).
 
-Também guarda as cidades dos outros países da América do Sul (`npm run cidades:importar`, de `backend/prisma/dados/cidades-america-do-sul.json`; fonte: [GeoNames](https://www.geonames.org), CC BY 4.0). `pais` (ISO 3166-1, padrão `BR`), `regiao` (estado, província ou departamento) e `fuso` (IANA) valem para elas; `uf` é nula fora do Brasil (CHECK exige UF no Brasil) e o código é 100.000.000 + o id do GeoNames, fora da faixa do IBGE. Por enquanto as telas só consultam `pais = 'BR'`.
+Também guarda as cidades dos outros países da América do Sul (`npm run cidades:importar`, de `backend/prisma/dados/cidades-america-do-sul.json`; fonte: [GeoNames](https://www.geonames.org), CC BY 4.0). `pais` (ISO 3166-1, padrão `BR`), `regiao` (estado, província ou departamento) e `fuso` (IANA) valem para elas; `uf` é nula fora do Brasil (CHECK exige UF no Brasil) e o código é 100.000.000 + o id do GeoNames, fora da faixa do IBGE. A viagem de carro, o GPS e a cidade de moradia só consultam `pais = 'BR'`.
 
 ### `rota_em_cache`
 
@@ -99,6 +99,14 @@ Rotas de carro do OSRM, uma por sentido: `id`, `codigo_origem` e `codigo_destino
 ### `item_checklist`
 
 Lista de tarefas do roteiro. `id`, `id_roteiro` (FK, cascata), `texto`, `feito`, `ordem`, `data_criacao`. Até 100 itens por roteiro.
+
+### `documento_separado`
+
+Documentos de viagem que a pessoa já separou. `id_roteiro` (FK, cascata) e `codigo` (chave junta), o código de um item de `backend/src/lib/documentosDeViagem.ts`, onde fica a lista de cada país com a fonte de cada regra.
+
+### `cotacao`
+
+Última cotação consultada no Frankfurter. `moeda` (PK, ISO 4217), `por_real` (quanto vale 1 real), `data` (dia da taxa) e `buscada_em` (vale 12 horas).
 
 ### `colaborador_roteiro` e `convite_roteiro`
 

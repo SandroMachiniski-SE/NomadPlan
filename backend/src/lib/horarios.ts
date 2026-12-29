@@ -1,4 +1,4 @@
-import { horaLocal } from "./fuso";
+import { FUSO_PADRAO, horaLocal } from "./fuso";
 
 // Interpreta o texto livre de "horário de funcionamento" (RB07). O formato não é
 // estruturado, então reconhecemos os padrões mais comuns em português e, quando não
@@ -149,6 +149,7 @@ function clausulasEntendidas(texto: string): Clausula[] {
 export function estaAbertoNoHorario(
   horarioFuncionamento: string | null,
   dataHora: Date,
+  fuso: string = FUSO_PADRAO,
 ): boolean {
   if (!horarioFuncionamento || !horarioFuncionamento.trim()) {
     return true;
@@ -160,8 +161,8 @@ export function estaAbertoNoHorario(
     return true;
   }
 
-  // No relógio de Brasília, não no do servidor (que na VPS está em UTC).
-  const local = horaLocal(dataHora);
+  // No relógio do lugar, não no do servidor (que na VPS está em UTC).
+  const local = horaLocal(dataHora, fuso);
   const dia = local.diaDaSemana;
   const diaAnterior = (dia + 6) % 7;
   const hora = local.hora + local.minuto / 60;

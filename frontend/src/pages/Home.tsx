@@ -14,7 +14,10 @@ import {
 } from "../utils/buscaNaUrl";
 import MapaCarregavel from "../components/MapaCarregavel";
 import type { AreaDoMapa } from "../components/MapaPontos";
+import BotoesDePais from "../components/BotoesDePais";
 import EscolherCidade from "../components/EscolherCidade";
+import { paisPelaSigla } from "../constants/paises";
+import { ehDeOutroPais, type CidadeDaBusca } from "../services/cidades";
 import SecaoDoBlog from "../components/blog/SecaoDoBlog";
 import PontoCard from "../components/PontoCard";
 import Icone from "../components/Icone";
@@ -52,7 +55,9 @@ function Home() {
   const filtrosSalvos = buscaSalva?.filtros ?? FILTROS_VAZIOS;
   const refazBuscaSalva = buscaSalva !== null && (!buscaSalva.pelaArea || buscaSalva.area !== null);
 
+  const [pais, setPais] = useState(filtrosSalvos.pais);
   const [cidade, setCidade] = useState(filtrosSalvos.cidade);
+  const [codigoCidade, setCodigoCidade] = useState(filtrosSalvos.codigoCidade);
   const [categoria, setCategoria] = useState(filtrosSalvos.categoria);
   const [busca, setBusca] = useState(filtrosSalvos.busca);
   const [acessibilidade, setAcessibilidade] = useState(filtrosSalvos.acessibilidade);
@@ -76,6 +81,7 @@ function Home() {
   const [desatualizado, setDesatualizado] = useState(false);
   const [visualizacao, setVisualizacao] = useState<"lista" | "mapa">(buscaSalva?.mapa ? "mapa" : "lista");
   const [escolhendoCidade, setEscolhendoCidade] = useState(false);
+  const [numeroDaEscolha, setNumeroDaEscolha] = useState(0);
   // Busca pelo texto (cidade, nome...) ou pela região enquadrada no mapa.
   const [buscaPelaArea, setBuscaPelaArea] = useState(buscaSalva?.pelaArea ?? false);
   const [ultimaAreaBuscada, setUltimaAreaBuscada] = useState<AreaDoMapa | null>(buscaSalva?.area ?? null);
@@ -93,7 +99,7 @@ function Home() {
   const dividido = telaLarga && visualizacao === "lista" && !erro && (pontos.length > 0 || buscaPelaArea);
 
   function filtrosAtuais(): FiltrosDaBusca {
-    return { cidade, categoria, busca, acessibilidade, faixaPreco, notaMinima, abertoAgora, ordenar, localizacao, raioKm };
+    return { pais, cidade, codigoCidade, categoria, busca, acessibilidade, faixaPreco, notaMinima, abertoAgora, ordenar, localizacao, raioKm };
   }
 
   /** Guarda a busca no endereço (sem criar um passo a mais no histórico) e para o "Voltar para a busca". */
@@ -141,7 +147,15 @@ function Home() {
   async function buscarPontos(event?: FormEvent, mudancas: Partial<FiltrosDaBusca> = {}, visao = visualizacao) {
     event?.preventDefault();
 
-    const params = parametrosDaBusca({ ...filtrosAtuais(), ...mudancas });
+    const filtros = { ...filtrosAtuais(), ...mudancas };
+
+    // Fora do Brasil o nome sozinho não basta (há várias Santa Rosa): a pessoa escolhe a cidade na lista.
+    if (filtros.pais !== "BR" && filtros.cidade.trim() && !filtros.codigoCidade) {
+      abrirEscolhaDeCidade();
+      return;
+    }
+
+    const params = parametrosDaBusca(filtros);
 
     setCarregando(true);
     setErro(null);
@@ -240,14 +254,26 @@ function Home() {
 
   function abrirEscolhaDeCidade() {
     setEscolhendoCidade(true);
+    // Uma escolha nova recomeça o painel com o texto que está no campo.
+    setNumeroDaEscolha((atual) => atual + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function aoEscolherCidade(nome: string) {
+  /** O texto digitado continua, mas a cidade escolhida antes era do outro país. */
+  function aoEscolherPais(sigla: string) {
+    setPais(sigla);
+    setCodigoCidade("");
+    if (codigoCidade) setCidade("");
+  }
+
+  function aoEscolherCidade(nome: string, municipio?: CidadeDaBusca) {
+    const codigo = municipio && ehDeOutroPais(municipio) ? String(municipio.codigoIbge) : "";
+
     setCidade(nome);
+    setCodigoCidade(codigo);
     setEscolhendoCidade(false);
     setVisualizacao("lista");
-    void buscarPontos(undefined, { cidade: nome }, "lista");
+    void buscarPontos(undefined, { cidade: nome, codigoCidade: codigo }, "lista");
   }
 
   function aoEscolherCategoria(nova: string) {
@@ -281,7 +307,7 @@ function Home() {
     ? { centro: [localizacao.lat, localizacao.lng], zoom: 12 }
     : buscaPelaArea && ultimaAreaBuscada
       ? { centro: [ultimaAreaBuscada.latitude, ultimaAreaBuscada.longitude], zoom: zoomDaArea(ultimaAreaBuscada) }
-      : { centro: [-14.2, -51.9], zoom: 4 };
+      : { centro: paisPelaSigla(pais).centro, zoom: paisPelaSigla(pais).zoom };
 
   function aoUsarLocalizacao() {
     if (!navigator.geolocation) {
@@ -320,6 +346,8 @@ function Home() {
             roteiros personalizados para o seu jeito de viajar.
           </p>
 
+          <BotoesDePais pais={pais} aoEscolher={aoEscolherPais} noTopo />
+
           <form className="busca" onSubmit={buscarPontos} role="search">
             <div className="busca__linha">
               <label className="busca__campo busca__campo--com-acao">
@@ -327,12 +355,15 @@ function Home() {
                 <input
                   type="text"
                   value={cidade}
-                  onChange={(event) => setCidade(event.target.value)}
+                  onChange={(event) => {
+                    setCidade(event.target.value);
+                    setCodigoCidade("");
+                  }}
                   placeholder="Para onde você vai?"
                   aria-label="Cidade"
-                  list="cidades-da-busca"
+                  list={pais === "BR" ? "cidades-da-busca" : undefined}
                 />
-                <SugestoesDeCidade id="cidades-da-busca" />
+                {pais === "BR" && <SugestoesDeCidade id="cidades-da-busca" />}
                 <button
                   type="button"
                   className="busca__mapa"
@@ -478,12 +509,14 @@ function Home() {
               aria-expanded={escolhendoCidade}
             >
               <Icone nome="globo" />
-              Buscar outra cidade do Brasil
+              Buscar outra cidade
             </button>
           </div>
 
           {escolhendoCidade && (
             <EscolherCidade
+              key={`${pais}-${numeroDaEscolha}`}
+              pais={pais}
               textoInicial={cidade}
               aoEscolher={aoEscolherCidade}
               aoFechar={() => setEscolhendoCidade(false)}
@@ -582,7 +615,7 @@ function Home() {
                 <p>Tente ajustar os filtros ou buscar por outra cidade.</p>
                 <button type="button" className="btn btn--primary" onClick={abrirEscolhaDeCidade}>
                   <Icone nome="globo" />
-                  Buscar {cidade.trim() ? `“${cidade.trim()}”` : "uma cidade"} em todo o Brasil
+                  Buscar {cidade.trim() ? `“${cidade.trim()}”` : "uma cidade"} {pais === "BR" ? "em todo o Brasil" : `em outra cidade (${paisPelaSigla(pais).nome})`}
                 </button>
               </div>
             )}

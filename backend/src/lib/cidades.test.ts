@@ -25,5 +25,7 @@ describe("normalizarCidade", () => {
     assert.equal(normalizarCidade("Rio do Sul"), "rio do sul");
     assert.equal(normalizarCidade("São Bento do Sul"), "sao bento do sul");
     assert.equal(normalizarCidade("Ita"), "ita");
+    assert.equal(normalizarCidade("Santa Fe"), "santa fe");
+    assert.equal(normalizarCidade("Pedro II"), "pedro ii");
   });
 });
