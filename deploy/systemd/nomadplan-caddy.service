@@ -1,0 +1,10 @@
+# Instalação em docs/implantacao-vps-compartilhada.md (Parte 4).
+[Unit]
+Description=Religa o NomadPlan ao Caddy compartilhado, se a ligacao tiver se perdido
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/nomadplan/conferir-caddy.sh
+TimeoutStartSec=60

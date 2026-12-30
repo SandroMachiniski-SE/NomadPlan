@@ -121,9 +121,25 @@ Pontos de atenção:
 - O Caddy do outro projeto tem um bloco curinga `*.{$DOMINIO}` com certificado sob demanda, mas para outro domínio (`central.elevaresystem.com`)
   e com um `ask` que só autoriza endereços da própria central: não há sobreposição com `blackyears.com.br`.
 - A ligação vale até o Caddy do outro projeto ser **recriado ou reiniciado** (por exemplo, ao reimplantar o outro projeto): ele volta a ler só o
-  Caddyfile original, e o site do NomadPlan passa a dar erro. O outro projeto não é afetado. Para religar, rode o script de novo.
+  Caddyfile original, e o site do NomadPlan passa a dar erro (`ERR_SSL_PROTOCOL_ERROR`). O outro projeto não é afetado. A religação
+  automática, abaixo, resolve sozinha em cerca de um minuto; à mão, rode o script de novo.
 - Os certificados do NomadPlan ficam no volume do Caddy do outro projeto (`elevare-central_caddy_dados`). Depois da banca eles não atrapalham
   em nada, mas continuam lá.
+
+### Religação automática
+
+Um timer do systemd confere a cada minuto se o Caddy ainda atende o NomadPlan e só roda o `ligar-caddy-existente.sh` se a ligação tiver se
+perdido (reinício da VPS, ou reinício, recriação ou recarga do Caddy). Instale uma vez, como `root`:
+
+```bash
+cd /opt/nomadplan
+install -D -m 755 scripts/conferir-caddy.sh /usr/local/lib/nomadplan/conferir-caddy.sh
+install -m 644 deploy/systemd/nomadplan-caddy.service deploy/systemd/nomadplan-caddy.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now nomadplan-caddy.timer
+```
+
+Confira com `systemctl list-timers nomadplan-caddy.timer` e `journalctl -u nomadplan-caddy.service`. Os arquivos instalados são cópias: se eles
+mudarem no repositório, repita os comandos. Para desligar o NomadPlan do Caddy de propósito, desative antes o timer, senão ele religa.
 
 ## Parte 5. Contas de demonstração e e-mail
 
@@ -170,10 +186,12 @@ docker compose -p nomadplan --env-file .env.prod -f docker-compose.prod.yml -f d
 
 ```bash
 cd /opt/nomadplan
+systemctl disable --now nomadplan-caddy.timer
+rm -rf /etc/systemd/system/nomadplan-caddy.* /usr/local/lib/nomadplan && systemctl daemon-reload
 scripts/desligar-caddy-existente.sh
 docker compose -p nomadplan --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.compartilhado.yml down -v --rmi local
 cd / && rm -rf /opt/nomadplan /tmp/nomadplan-*.dump
 ```
 
-O primeiro comando devolve ao Caddy do outro projeto a configuração original e o tira da rede do NomadPlan. Depois apague os dois registros
+Os primeiros comandos removem a religação automática, e o `desligar-caddy-existente.sh` devolve ao Caddy do outro projeto a configuração original e o tira da rede do NomadPlan. Depois apague os dois registros
 `A` (`nomadplan` e `api.nomadplan`) na GoDaddy e confira que só sobraram os contêineres do outro projeto: `docker ps`.
